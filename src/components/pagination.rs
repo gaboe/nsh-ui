@@ -23,7 +23,10 @@ use crate::{
     },
     foundation::{
         class::Classes,
-        icon::{IconName, icon_size_token, icon_view, provide_icon_size, provide_text_color},
+        icon::{
+            IconName, icon_size_token, icon_view, provide_icon_size, provide_text_color,
+            text_color_here,
+        },
         labels::{self, Label},
         motion,
         size::{Size, pointer},
@@ -32,7 +35,7 @@ use crate::{
     theme::{
         Theme, Token, kind,
         seeds::SPACING,
-        semantic::{BORDER_WIDTH, OPACITY_DISABLED, RING_WIDTH, SCALE_ACTIVE},
+        semantic::{BORDER_WIDTH, FOREGROUND, OPACITY_DISABLED, RING_WIDTH, SCALE_ACTIVE},
         theme,
     },
     tokens,
@@ -106,6 +109,10 @@ pub enum PaginationEvent {
 /// hidden in a narrow window). Four sizes, `Button`'s.
 #[component]
 pub fn Pagination(props: PaginationProps, cx: Scope<PaginationEvent>) -> impl IntoElement {
+    // Inside a part that colors its text (a card, a dialog), the children
+    // keep its color; elsewhere NSH's own text color is black in both
+    // appearances. The items have their own.
+    let colored = text_color_here();
     provide_text_color();
     let t = theme();
     let size = computed(move || props.size.get());
@@ -136,12 +143,15 @@ pub fn Pagination(props: PaginationProps, cx: Scope<PaginationEvent>) -> impl In
         })
         .on_change(move |page: &u32| cx.emit(PaginationEvent::Change(*page)))
         .app_class(move || {
-            Some(
-                Classes::new()
-                    .push("flex-row w-full items-center justify-center")
-                    .length("", "gap", t.length(PAGINATION_GAP))
-                    .build(),
-            )
+            let c = Classes::new()
+                .push("flex-row w-full items-center justify-center")
+                .length("", "gap", t.length(PAGINATION_GAP));
+            let c = if colored {
+                c
+            } else {
+                c.color("", "text", t.color(FOREGROUND))
+            };
+            Some(c.build())
         })
         .children_each(props.children, |child, _| string_in_text(child));
     if is_terminal() {

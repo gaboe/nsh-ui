@@ -96,6 +96,9 @@ Building them:
 - A part that colors its own text provides that color to what is inside it (`provide_text_color()`, as it provides
   the icon size): icons and spinners follow it, and outside the library's parts fall back to `foreground` (NSH gives
   a plain view black text in both appearances).
+- A component that shows the app's words and has no text color of its own (`Item`, `Empty`, `Progress`,
+  `Pagination`) keeps the color of the library's part around it (`text_color_here()`), and elsewhere sets `foreground`
+  on its root, so the words show in the dark; the app's color goes over it.
 - "As wide as its content" is `w-fit` (an internal `app_class`), never `align-self`, which would override the row's
   alignment around it.
 - In a horizontal field a control reads `Joined::in_row()` from its `field::join`: one that fills its parent's width

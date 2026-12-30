@@ -67,6 +67,10 @@ move, not a width, so it can transition), and the indeterminate form's moving se
   pause would still for the whole app.
 - `children` go under the track (`nsh/base` places them after it): the root is a column with `progress-gap` (8)
   between the track and them when there are any.
+- **The children's color**: inside a library part that colors its text (a `Card`, a `Dialog`) they keep that color;
+  elsewhere the root sets `foreground` (NSH's own text color, where nothing sets one, is black in both appearances),
+  as a class before the app's, so a color in the root's `class` or `style`, or a child's own, goes over it. Icons
+  among them follow it (`provide_text_color()`).
 
 ## API
 
@@ -78,7 +82,7 @@ move, not a width, so it can transition), and the indeterminate form's moving se
 | `trackClass` / `trackStyle` | `track_class` / `track_style` | | — | The track: height (`h-1`), radius, fill; after its look |
 | `indicatorClass` / `indicatorStyle` | `indicator_class` / `indicator_style` | | — | The indicator: its fill (`bg-success`); after its look |
 | `class` / `style` | `class` / `style` | | — | The root: width (`w-[60%]`), margins; merged last |
-| `children` | `.child(..)` | string, elements | — | Under the track: a label, the value as text; screen readers read them as the name. A string is set in a text, in the root's text style (`class="text-sm text-muted-foreground"`) |
+| `children` | `.child(..)` | string, elements | — | Under the track: a label, the value as text; screen readers read them as the name. A string is set in a text, in the root's text style: `foreground`, or the color of the library part around it (`class="text-sm text-muted-foreground"` sets another) |
 
 No events: the app owns the value. No `size` and no variants: one 8-point bar, its height a token or `trackClass`.
 Coming from a web progress bar whose root is its track: `<Progress value={33} className="w-[60%]" />` is the same
@@ -100,6 +104,7 @@ here; a class that styles the track (`h-1`) is `trackClass="h-1"` here, and `w-[
 |---|---|---|
 | track | `relative h-2 w-full overflow-hidden rounded-full bg-primary/20` | Height `progress-height` (8), `w-full`, corners `progress-radius` (half the height), fill `progress` (`primary` at 20%), clipped |
 | indicator | `h-full w-full flex-1 bg-primary transition-all`, `translateX(-(100 − value)%)` | Full size, fill `progress-indicator` (`primary`), corners `progress-radius`, moved back by `100 − value` % from the start, transitioning over `duration` |
+| children | Their own classes | `foreground`, or the color of the library part around it, unless the app colors them |
 
 The same in dark: `primary` is light there, its 20% a dark track.
 

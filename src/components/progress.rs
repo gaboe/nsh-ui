@@ -15,8 +15,19 @@ use nsh_core::{
 
 use crate::{
     components::table,
-    foundation::{class::Classes, motion, typography::string_in_text},
-    theme::{Theme, seeds::DURATION, seeds::SPACING, semantic::PRIMARY, theme},
+    foundation::{
+        class::Classes,
+        icon::{provide_text_color, text_color_here},
+        motion,
+        typography::string_in_text,
+    },
+    theme::{
+        Theme,
+        seeds::DURATION,
+        seeds::SPACING,
+        semantic::{FOREGROUND, PRIMARY},
+        theme,
+    },
     tokens,
 };
 
@@ -82,6 +93,11 @@ pub struct ProgressProps {
 pub fn Progress(props: ProgressProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     let t = theme();
     table::register_cell_block();
+    // Inside a part that colors its text (a card, a dialog), the children
+    // keep its color; elsewhere NSH's own text color is black in both
+    // appearances.
+    let colored = text_color_here();
+    provide_text_color();
     let indeterminate = props.indeterminate;
     // Still with reduced motion, while nobody can see it (the loop is a
     // timer, which fires in a hidden window too), and while
@@ -110,12 +126,16 @@ pub fn Progress(props: ProgressProps, _cx: Scope<NoEvent>) -> impl IntoElement {
         .indeterminate(indeterminate)
         .accessibility_label(props.accessibility_label)
         .app_class(move || {
-            Some(
+            let c =
                 Classes::new()
                     .push("flex-col w-full")
-                    .length("", "gap", t.length(PROGRESS_GAP))
-                    .build(),
-            )
+                    .length("", "gap", t.length(PROGRESS_GAP));
+            let c = if colored {
+                c
+            } else {
+                c.color("", "text", t.color(FOREGROUND))
+            };
+            Some(c.build())
         })
         .track_class(move || {
             Some(

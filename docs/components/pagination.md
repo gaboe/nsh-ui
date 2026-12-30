@@ -67,6 +67,10 @@ so here:
   Next of "Next" and `chevron-right` (the words hidden in a window narrower than 640, `max-sm:hidden`); an ellipsis the `ellipsis` icon. With the app's `renderItem`, the library calls it for the
   content and still draws the item (as `Select`'s `renderItem`).
 - `Pagination` provides its `size` in context: icons in the items take `icon-size-<size>`.
+- **The children's color**: inside a library part that colors its text (a `Card`, a `Dialog`) they keep that color;
+  elsewhere the root sets `foreground` (NSH's own text color, where nothing sets one, is black in both appearances),
+  as a class before the app's, so a color in the root's `class` or `style`, or a child's own, goes over it. Icons
+  among them follow it (`provide_text_color()`). The items keep their own colors.
 
 ## API
 
@@ -86,7 +90,7 @@ so here:
 | `renderItem` | `render_item` | `(item: PaginationItemState) => element` / `Renderer<PaginationItemState>` | — | An item's content in place of the library's (a page in the app's words, a menu of the pages an ellipsis leaves out); the library still draws the item |
 | `itemClass` / `itemStyle` | `item_class` / `item_style` | | — | Each item, after the library's look |
 | `class` / `style` | `class` / `style` | | — | The row: a centered row as wide as its parent by default (`class="justify-end"` puts it at the end) |
-| `children` | `.child(..)` | string, elements | — | After the pages, before Next: "Page 3 of 12" while `compact`, a field to go to a page. A string is set in a text, in the root's text style (`class="text-sm text-muted-foreground"`) |
+| `children` | `.child(..)` | string, elements | — | After the pages, before Next: "Page 3 of 12" while `compact`, a field to go to a page. A string is set in a text, in the root's text style: `foreground`, or the color of the library part around it (`class="text-sm text-muted-foreground"` sets another) |
 
 ### Events
 
@@ -117,6 +121,7 @@ No variants: the items' looks are fixed by their kind.
 | Previous / Next | `variant: "ghost", size: "default"`, `gap-1 px-2.5`, `ChevronLeftIcon` + "Previous" (`hidden sm:block`), "Next" + `ChevronRightIcon` | Height `button-height-<size>`; a ghost Button with an icon of that size: its padding at the sides (6 / 10 / 12 / 16, `button-padding-x-<size>` less `button-with-icon-padding-x-reduction-<size>`) and its gap between the icon and the word (4 at `xs` and `sm`, 8 at `md` and `lg`), so a step changes with `size` as a Button does; the word hidden in a window narrower than 640 (then no padding: a square) |
 | Ellipsis | `flex size-9 items-center justify-center`, `MoreHorizontalIcon size-4`, `aria-hidden` | A square of `button-height-<size>`, the `ellipsis` icon at `icon-size-<size>`, no press, hidden from screen readers; it takes the items' hover fill and press (NSH gaps 4) |
 | Row | `nav`: `mx-auto flex w-full justify-center`; `ul`: `flex flex-row items-center gap-1` | A row, `w-full`, centered, `pagination-gap` (4) between items |
+| Children | Their own classes | `foreground`, or the color of the library part around it, unless the app colors them |
 
 ### Sizes
 

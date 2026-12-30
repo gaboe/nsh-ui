@@ -2,14 +2,14 @@
 //! size, the indicator's width (moved, not resized), the moving segment
 //! and its still form with reduced motion, the indicator's corners, the
 //! app's classes and a scope's tokens reaching the look, the segment's
-//! direction right to left, and the value shown at once as the bar stops
-//! being indeterminate.
+//! direction right to left, the value shown at once as the bar stops
+//! being indeterminate, and the color of the words under the track.
 
 mod common;
 
 use std::time::Duration;
 
-use common::{bounds, light, radius, start, start_styled};
+use common::{bounds, css, light, radius, start, start_styled};
 use nsh_core::{
     NodeId, Size as Viewport, TransformKind,
     platform::{ColorScheme, Os},
@@ -17,7 +17,10 @@ use nsh_core::{
 };
 use nsh_engine::EngineConfig;
 use nsh_testing::Headless;
-use nsh_ui::{ScopeTokens, components::progress::PROGRESS_INDICATOR, progress, theme_scope};
+use nsh_ui::{
+    ScopeTokens, components::progress::PROGRESS_INDICATOR, progress, theme::semantic::FOREGROUND,
+    theme_scope,
+};
 
 /// The bar's track and indicator: its first child and that one's.
 fn parts(app: &Headless, label: &str) -> (NodeId, NodeId) {
@@ -391,4 +394,38 @@ fn from_tsx_a_string_child_is_the_value_as_text_and_the_name() {
     // It follows a signal, and the bar's name follows it.
     app.press("role:button[Next]").unwrap();
     app.wait_for("role:progressbar[3 of 3 files]").unwrap();
+}
+
+/// The words under the track are `foreground` in both appearances (not
+/// NSH's black), a scope's own included; the app's color goes over it, and
+/// inside a part that colors its text they keep that color. An icon beside
+/// them is in their color.
+#[test]
+fn its_words_are_foreground_unless_colored() {
+    let (mut app, strokes) = common::start_tsx_dark("tests/tsx/string_child_colors.tsx");
+    let color = |app: &Headless, words: &str| {
+        let words = format!("text:{words}");
+        Some(app.screen().span_style(&words).unwrap().color.0)
+    };
+    for (scheme, foreground) in [
+        (ColorScheme::Dark, Some(common::dark(FOREGROUND).0)),
+        (ColorScheme::Light, light(FOREGROUND)),
+    ] {
+        app.set_environment("appearance", |e| e.color_scheme = scheme)
+            .unwrap();
+        for (words, expected) in [
+            ("Bar plain", foreground),
+            ("Bar in a Text", foreground),
+            ("Bar by class", css("#e11d48")),
+            ("Bar by style", css("#e11d48")),
+            ("Bar by its Text", css("#e11d48")),
+            ("Bar in a card", css("#2563eb")),
+            ("Bar in a scope", css("#16a34a")),
+            ("Bar in the inner scope", css("#7c3aed")),
+        ] {
+            assert_eq!(color(&app, words), expected, "{words}, {scheme:?}");
+        }
+        let icon = common::stroke(&app, &strokes, "id:bar-icon");
+        assert_eq!(Some(icon.0), css("#e11d48"), "{scheme:?}");
+    }
 }

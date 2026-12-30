@@ -3,20 +3,22 @@
 //! the others' ghost look (in a forced appearance too), the ends dimmed,
 //! item heights on a pointer and on a touch screen, Previous's and
 //! Next's padding and gap as a Button's with an icon at each size (and as a
-//! plain one's under a theme that takes nothing off beside an icon), and a
-//! focused page's edge on a touch screen.
+//! plain one's under a theme that takes nothing off beside an icon), a
+//! focused page's edge on a touch screen, and the color of the app's words.
 
 mod common;
 
 use std::time::Duration;
 
-use common::{bounds, fill, light, start};
+use common::{bounds, css, fill, light, start};
 use nsh_core::{NodeId, platform::ColorScheme, prelude::*, tailwind::state};
 use nsh_testing::Headless;
 use nsh_ui::{
     ScopeTokens, Size, ThemeAppearance,
     components::button::{BUTTON_BORDER_FOCUS, BUTTON_GHOST_FOREGROUND, BUTTON_OUTLINE},
-    pagination, theme_scope,
+    pagination,
+    theme::semantic::FOREGROUND,
+    theme_scope,
 };
 
 /// Ten pages, the app keeping the page; a second one forced to dark.
@@ -330,4 +332,38 @@ fn from_tsx_a_string_child_is_the_page_in_words() {
     assert_eq!((style.font_size, style.line_height), (px(14.0), px(20.0)));
     app.press("role:button[Next]").unwrap();
     app.wait_for("text:4 / 12").unwrap();
+}
+
+/// The app's words among the items are `foreground` in both appearances
+/// (not NSH's black), a scope's own included; the app's color goes over it,
+/// and inside a part that colors its text they keep that color. An icon
+/// among them is in their color.
+#[test]
+fn its_words_are_foreground_unless_colored() {
+    let (mut app, strokes) = common::start_tsx_dark("tests/tsx/string_child_colors.tsx");
+    let color = |app: &Headless, words: &str| {
+        let words = format!("text:{words}");
+        Some(app.screen().span_style(&words).unwrap().color.0)
+    };
+    for (scheme, foreground) in [
+        (ColorScheme::Dark, Some(common::dark(FOREGROUND).0)),
+        (ColorScheme::Light, light(FOREGROUND)),
+    ] {
+        app.set_environment("appearance", |e| e.color_scheme = scheme)
+            .unwrap();
+        for (words, expected) in [
+            ("Pages plain", foreground),
+            ("Pages in a Text", foreground),
+            ("Pages by class", css("#e11d48")),
+            ("Pages by style", css("#e11d48")),
+            ("Pages by their Text", css("#e11d48")),
+            ("Pages in a card", css("#2563eb")),
+            ("Pages in a scope", css("#16a34a")),
+            ("Pages in the inner scope", css("#7c3aed")),
+        ] {
+            assert_eq!(color(&app, words), expected, "{words}, {scheme:?}");
+        }
+        let icon = common::stroke(&app, &strokes, "id:pages-icon");
+        assert_eq!(Some(icon.0), foreground, "{scheme:?}");
+    }
 }
