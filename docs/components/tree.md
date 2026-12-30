@@ -75,8 +75,10 @@ by `renderItem`.
   (`group-aria-expanded/nlb-tree-item:rotate-90`) over `duration`, at once with reduced motion. It is decorative: the
   row says it is expanded.
 - **Guides**: a line `border-width` wide in `tree-guide` down the middle of each level's lane, the whole height of the
-  row, so the lines of consecutive rows join into one from a folder to its last shown descendant. Each row draws only
-  its own lanes: no row is made for them, and none of the rows out of view.
+  row, so the lines of consecutive rows join into one from a folder to its last shown descendant. The selected row's
+  fill covers them (`group-aria-selected/nlb-tree-item:opacity-0` on the row's lanes, one class whatever its depth):
+  `tree-guide` is made for the tree's background, and would cut through a selected fill of a solid color. Each row
+  draws only its own lanes: no row is made for them, and none of the rows out of view.
 - **Icons**: an icon in the app's `renderItem` (an `Icon`) takes the row's icon size and its text color, the selected
   text color included (the tree provides both, as a button does).
 
