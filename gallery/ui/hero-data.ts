@@ -3,22 +3,18 @@
 // library's components, and the website's poster of it (`Posters.astro`)
 // draws the same in HTML.
 
-/** A portrait drawn as an SVG: a backdrop, a head and shoulders. */
-export function portrait(backdrop: string, skin: string, shirt: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${backdrop}"/><circle cx="32" cy="26" r="12" fill="${skin}"/><path d="M10 64c2-14 11-21 22-21s20 7 22 21z" fill="${shirt}"/></svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-}
+import { huacnlee, madcodelife, sunli829 } from "./hero-photos";
 
 /** Who has the invoice open: the first two from the start, the third joins as the loop picks the customer. */
 export const viewers = [
-  { name: "Maya Chen", photo: portrait("#c7d2fe", "#f2c9a0", "#4f46e5") },
-  { name: "Leo Park", photo: portrait("#bbf7d0", "#d9a27a", "#15803d") },
-  { name: "Ana Ruiz", photo: portrait("#fde68a", "#8d5a3b", "#b45309") },
+  { name: "Jason Lee", login: "huacnlee", photo: huacnlee },
+  { name: "Sunli", login: "sunli829", photo: sunli829 },
+  { name: "Floyd Wang", login: "madcodelife", photo: madcodelife },
 ];
 
 /** The presence card's lines for the first `n` viewers. */
 export const presence = (n: number) => ({
-  title: n >= 3 ? "Ana joined" : "Maya and Leo",
+  title: n >= 3 ? "Floyd joined" : "Jason and Sunli",
   line: n >= 3 ? "3 people on this invoice" : "Viewing this invoice",
 });
 
