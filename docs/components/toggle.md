@@ -271,8 +271,8 @@ toggle()
    bindings on `pressed`.
 2. **Font weight and cursor are read once** (Button's G2).
 3. **String children** (Button's G0).
-4. **`nsh/base`'s `Toggle` takes no `hasPopup` or `expanded`**, and an overlay's own state does not reach a toggle in
-   its `trigger` slot ([Popover](popover.md)'s NSH gaps 7). As a trigger the root is therefore `nsh/base`'s `Button`,
+4. **`nsh/base`'s `Toggle` takes no `hasPopup` or `expanded`.** Since NSH 0.12 an overlay's own state reaches its
+   `trigger` slot's element ([Popover](popover.md)'s NSH gaps 7), but not a toggle the app wraps in a view. As a trigger the root is therefore `nsh/base`'s `Button`,
    whose `accessibilityState` carries the three states (`pressed`, `hasPopup`, `expanded`): the same `button` role,
    presses, keys and disabled state. One thing differs: in a `Toolbar` or a `ToggleGroup`, a pressed toggle that is a
    trigger is not the item Tab enters the bar at. The two props on `nsh/base`'s `Toggle` would keep it the root.

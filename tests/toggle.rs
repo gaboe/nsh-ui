@@ -505,6 +505,14 @@ fn from_tsx_a_toggle_opens_the_overlay_it_is_the_trigger_of() {
     app.press("id:shows").unwrap();
     settle(&mut app);
     assert!(app.shows("The details"));
+    assert!(
+        app.screen()
+            .texts()
+            .iter()
+            .any(|t| t.ends_with("shows:true")),
+        "it asked to be on: {:?}",
+        app.screen().texts()
+    );
     assert_eq!(state(&app, "id:shows"), (on, true, Some(true)));
     app.press_key("Escape").unwrap();
     settle(&mut app);

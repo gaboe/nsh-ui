@@ -600,10 +600,13 @@ fn from_tsx_a_link_with_a_place_goes_there_and_opens_its_overlay() {
     let mut app = common::start_tsx("tests/tsx/breadcrumb_trigger.tsx", true);
     let settle = |app: &mut Headless| app.run_for(Duration::from_millis(400)).unwrap();
     assert!(app.screen().matches("role:link[Docs]").unwrap());
+    // The slot's state is on the link itself.
+    let state = app.screen().accessibility_state("id:goes").unwrap();
+    assert_eq!((state.has_popup, state.expanded), (true, Some(false)));
     app.press("id:goes").unwrap();
     settle(&mut app);
     assert!(app.shows("About the docs"));
-    assert!(app.shows("log open:/docs press true:triggerPress"));
+    assert!(app.shows("log true:triggerPress open:/docs press"));
     app.press("id:inside").unwrap();
     settle(&mut app);
     assert!(app.shows("About the docs"), "one in it is not its trigger");
