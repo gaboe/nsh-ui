@@ -64,7 +64,7 @@ a component cannot fill another's place in NSH (an `AvatarImage` child could not
 - `Avatar` provides its `size` in context (`AvatarSize`): `AvatarBadge` reads it.
 - `AvatarGroup` provides "in a group" and its `size` in context: an `Avatar` inside it without a `size` of its own
   takes the group's, draws its ring, and every one after the first overlaps the one before: a negative start margin
-  of the group's `avatar-group-overlap-{size}` with `first:ml-0` (NSH's `first:` variant), so the group does not count
+  of the group's `avatar-group-overlap-{size}` with `first:ms-0` (NSH's `first:` variant), so the group does not count
   its children. The overlap is the group's size's, even for an avatar with its own `size`: 4 at `xs` and `sm`, so the
   next circle leaves the initials before it clear, 8 from `md` up.
 - The ring around an avatar in a group, a badge and the count is a `ring` class (outside the box, taking no layout) of
@@ -309,7 +309,7 @@ colors it: `avatar-fallback` is `muted`).
 2. ★ **No `*:` child selector** (`*:data-[slot=avatar]:ring-2` on the group). Workaround: the group's
    context; an avatar of the library inside reads it (its size, its ring, its overlap after the first). An app's own
    element in the group gets no ring. Headless test: the avatars of a group take its size and ring, the first has no
-   overlap, and one with its own `size` keeps it. **Verified**: the overlap is a negative margin with `first:ml-0`. The
+   overlap, and one with its own `size` keeps it. **Verified**: the overlap is a negative margin with `first:ms-0`. The
    count in `overflow` does not see the context (slot content is made where the app writes it), so the group draws
    its circle on the `overflow` box.
 3. **The overflow's count is the app's** (`nsh/base`: it knows the count); the library only draws it.

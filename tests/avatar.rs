@@ -6,7 +6,7 @@
 
 mod common;
 
-use common::{bounds, css, dark, light, start, start_dark};
+use common::{bounds, css, dark, light, start, start_dark, start_rtl};
 use nsh_core::{platform::ColorScheme, prelude::*};
 use nsh_testing::Headless;
 use nsh_ui::{
@@ -96,28 +96,36 @@ fn sizes_are_the_same_on_touch_screens() {
 /// A badge sits at the avatar's bottom end, 10 at `md`.
 #[test]
 fn a_badge_sits_at_the_bottom_end() {
-    let app = start::<People>(true);
-    let avatar = bounds(&app, "role:image[Online Person, online]");
-    let screen = app.screen();
-    let badge = screen
-        .layout_nodes()
-        .into_iter()
-        .filter(|n| {
-            n.bounds.size.width.0 == 10.0
-                && n.bounds.origin.y.0 >= avatar.origin.y.0
-                && n.bounds.origin.y.0 < avatar.origin.y.0 + 32.0
-        })
-        .map(|n| n.bounds)
-        .next()
-        .expect("a 10-point badge");
-    assert_eq!(
-        badge.origin.x.0 + 10.0,
-        avatar.origin.x.0 + avatar.size.width.0
-    );
-    assert_eq!(
-        badge.origin.y.0 + 10.0,
-        avatar.origin.y.0 + avatar.size.height.0
-    );
+    for rtl in [false, true] {
+        let app = if rtl {
+            start_rtl::<People>()
+        } else {
+            start::<People>(true)
+        };
+        let avatar = bounds(&app, "role:image[Online Person, online]");
+        let screen = app.screen();
+        let badge = screen
+            .layout_nodes()
+            .into_iter()
+            .filter(|n| {
+                n.bounds.size.width.0 == 10.0
+                    && n.bounds.origin.y.0 >= avatar.origin.y.0
+                    && n.bounds.origin.y.0 < avatar.origin.y.0 + 32.0
+            })
+            .map(|n| n.bounds)
+            .next()
+            .expect("a 10-point badge");
+        let end = if rtl {
+            avatar.origin.x.0
+        } else {
+            avatar.origin.x.0 + avatar.size.width.0 - 10.0
+        };
+        assert_eq!(badge.origin.x.0, end, "rtl {rtl}");
+        assert_eq!(
+            badge.origin.y.0 + 10.0,
+            avatar.origin.y.0 + avatar.size.height.0
+        );
+    }
 }
 
 /// A small group of five, three shown, the count after them; one avatar
@@ -163,22 +171,29 @@ fn a_group_sizes_and_overlaps_its_avatars() {
         grace.origin.x.0 + 24.0 - 4.0,
         "the group's overlap, not the avatar's size's"
     );
-    // The count's circle: the nearest view around its text as wide as the
-    // group's avatars.
-    let nodes = app.screen().layout_nodes();
-    let mut id = app.screen().id("text:+2").unwrap();
-    let circle = loop {
-        let node = nodes.iter().find(|n| n.id == id).unwrap();
-        if node.bounds.size.width.0 == 24.0 {
-            break node.bounds;
-        }
-        id = node.parent;
-    };
     assert_eq!(
-        circle.origin.x.0,
+        count_circle(&app, "+2", 24.0).origin.x.0,
         alan.origin.x.0 + 40.0 - 4.0,
         "the count overlaps too"
     );
+}
+
+/// Right to left, each avatar still overlaps the one before it, now on its
+/// right, and the first is at the group's right edge.
+#[test]
+fn a_group_overlaps_from_the_right_in_rtl() {
+    let app = start_rtl::<Team>();
+    let right = |b: nsh_core::geometry::Bounds<Points>| b.origin.x.0 + b.size.width.0;
+    let ada = bounds(&app, "role:image[Ada Lovelace]");
+    let grace = bounds(&app, "role:image[Grace Hopper]");
+    let alan = bounds(&app, "role:image[Alan Turing]");
+    let count = count_circle(&app, "+2", 24.0);
+    let group = bounds(&app, "role:group[Team]");
+    assert_eq!(right(ada), right(group), "the first does not overlap");
+    assert_eq!(right(grace), ada.origin.x.0 + 4.0);
+    assert_eq!(right(alan), grace.origin.x.0 + 4.0);
+    assert_eq!(right(count), alan.origin.x.0 + 4.0);
+    assert_eq!(count.origin.x.0, group.origin.x.0, "nothing past the group");
 }
 
 /// Fallbacks outside and inside a scope changing `avatar-fallback`, and one

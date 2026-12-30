@@ -219,10 +219,10 @@ pub fn Avatar(props: AvatarProps, cx: Scope<AvatarEvent>) -> impl IntoElement {
                 ring(c, t)
                     .length(
                         "",
-                        "ml",
+                        "ms",
                         px(0.0) - t.length(group_overlap_token(group_size)),
                     )
-                    .push("first:ml-0")
+                    .push("first:ms-0")
             } else {
                 c
             };
@@ -283,7 +283,7 @@ pub fn AvatarBadge(props: AvatarBadgeProps, _cx: Scope<NoEvent>) -> impl IntoEle
         .accessibility_elements_hidden(true)
         .app_class(move || {
             let c = Classes::new()
-                .push("absolute right-0 bottom-0 z-10 flex-row items-center justify-center")
+                .push("absolute end-0 bottom-0 z-10 flex-row items-center justify-center")
                 .length("", "size", side())
                 .push("rounded-full")
                 .color("", "bg", t.color(AVATAR_BADGE))
@@ -347,7 +347,7 @@ pub fn AvatarGroup(props: AvatarGroupProps, _cx: Scope<NoEvent>) -> impl IntoEle
                 .length("", "size", t.length(size_token(size.get())))
                 .length(
                     "",
-                    "ml",
+                    "ms",
                     px(0.0) - t.length(group_overlap_token(size.get())),
                 );
             Some(ring(c, t).then(props.overflow_class.get()))
