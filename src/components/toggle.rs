@@ -4,8 +4,8 @@
 //! owns the toggle look (the `toggle-*` tokens), which `ToggleGroup`'s
 //! items share. API: `docs/components/toggle.md`.
 
-use nsh_base::{radio as base_radio, toggle as base_toggle};
-use nsh_core::{element::Style, element::TextPartStyle, prelude::*};
+use nsh_base::{button as base_button, radio as base_radio, toggle as base_toggle};
+use nsh_core::{AccessibilityState, Checked, element::Style, element::TextPartStyle, prelude::*};
 
 use crate::{
     components::button::content_gap,
@@ -16,6 +16,7 @@ use crate::{
         press::{PressEvent, Reports, press_by},
         shadow,
         size::{Size, hit_slop},
+        trigger::{self, Trigger},
         typography::{font_size_token, label_or_as_is, line_height, medium},
     },
     theme::{
@@ -154,11 +155,26 @@ pub enum ToggleEvent {
 /// two variants, four sizes. On, it takes the `accent` fill; under the
 /// pointer, a muted one; a press sinks it slightly (not with reduced
 /// motion); the keyboard focus draws a ring around it. On touch screens it
-/// is taller and takes presses up to 44 points around it.
+/// is taller and takes presses up to 44 points around it. As the `trigger`
+/// of an overlay (a `Popover`, a `DropdownMenu`) a press also opens it, and
+/// it is lit while it is open.
 #[component]
 pub fn Toggle(props: ToggleProps, cx: Scope<ToggleEvent>) -> impl IntoElement {
+    let trigger = trigger::current();
+    let root = trigger.clone().map_or(Root::Toggle, Root::Trigger);
+    let pressed = props.pressed;
     let reports = Reports::new(
-        move |e| cx.emit(ToggleEvent::Press(e)),
+        move |e| {
+            let Some(trigger) = &trigger else {
+                return cx.emit(ToggleEvent::Press(e));
+            };
+            // `Root::Trigger` asks for no value itself: `nsh/base`'s
+            // `Button` tells of its press after this, and `onChange` comes
+            // before `onPress`.
+            cx.emit(ToggleEvent::Change(!pressed.get_untracked()));
+            cx.emit(ToggleEvent::Press(e));
+            trigger.toggle();
+        },
         move |focused| {
             cx.emit(if focused {
                 ToggleEvent::Focus
@@ -167,7 +183,7 @@ pub fn Toggle(props: ToggleProps, cx: Scope<ToggleEvent>) -> impl IntoElement {
             })
         },
     );
-    draw(props, None, false, reports, move |pressed| {
+    draw(props, None, root, reports, move |pressed| {
         cx.emit(ToggleEvent::Change(pressed))
     })
 }
@@ -184,15 +200,27 @@ pub(crate) struct ItemLook {
     pub invalid: Memo<bool>,
 }
 
-/// The drawing of a toggle with `props`, alone or as a group's item
-/// (`item`), whose presses report the value they ask for to `on_change`,
-/// then the press to `reports`. `radio`: on `nsh/base`'s `Radio` instead
-/// of its `Toggle` (a group's item that is one of a set for screen
-/// readers); it then asks only to be on.
+/// The `nsh/base` control a toggle is drawn on.
+pub(crate) enum Root {
+    /// Its `Toggle`.
+    Toggle,
+    /// Its `Radio`: a group's item that is one of a set for screen readers.
+    /// It asks only to be on.
+    Radio,
+    /// Its `Button`: an overlay's trigger (`foundation::trigger`), lit while
+    /// the overlay is open. `nsh/base`'s `Toggle` cannot say that it opens a
+    /// popup beside whether it is on. It reports the press alone, to
+    /// `reports`.
+    Trigger(Trigger),
+}
+
+/// The drawing of a toggle with `props` on `root`, alone or as a group's
+/// item (`item`), whose presses report the value they ask for to
+/// `on_change`, then the press to `reports`.
 pub(crate) fn draw(
     props: ToggleProps,
     item: Option<ItemLook>,
-    radio: bool,
+    root: Root,
     reports: Reports,
     on_change: impl Fn(bool) + 'static,
 ) -> impl IntoElement {
@@ -206,12 +234,34 @@ pub(crate) fn draw(
     let invalid = move || item.is_some_and(|i| i.invalid.get());
     let height = move || t.length(height_token(size()));
     let font_size = move || t.length(font_size_token(size()));
+    let trigger = match &root {
+        Root::Trigger(trigger) => Some(trigger.clone()),
+        _ => None,
+    };
+    let open = computed(move || trigger.as_ref().is_some_and(|t| t.open()));
     provide_icon_size(size);
     provide_text_color();
 
+    let under_pointer_fill = move || {
+        if outline() {
+            t.color(TOGGLE_OUTLINE_HOVER)
+        } else {
+            t.color(TOGGLE_HOVER)
+        }
+    };
+    let under_pointer_foreground = move || {
+        if outline() {
+            t.color(TOGGLE_OUTLINE_HOVER_FOREGROUND)
+        } else {
+            t.color(TOGGLE_HOVER_FOREGROUND)
+        }
+    };
+    // On wins over an open overlay, which wins over off.
     let rest_fill = move || {
         if pressed.get() {
             t.color(TOGGLE_PRESSED)
+        } else if open.get() {
+            under_pointer_fill()
         } else if outline() {
             t.color(TOGGLE_OUTLINE)
         } else {
@@ -221,6 +271,8 @@ pub(crate) fn draw(
     let rest_foreground = move || {
         if pressed.get() {
             t.color(TOGGLE_PRESSED_FOREGROUND)
+        } else if open.get() {
+            under_pointer_foreground()
         } else {
             t.color(TOGGLE_FOREGROUND)
         }
@@ -229,19 +281,15 @@ pub(crate) fn draw(
     let hover_fill = move || {
         if pressed.get() || disabled.get() {
             rest_fill()
-        } else if outline() {
-            t.color(TOGGLE_OUTLINE_HOVER)
         } else {
-            t.color(TOGGLE_HOVER)
+            under_pointer_fill()
         }
     };
     let hover_foreground = move || {
         if pressed.get() || disabled.get() {
             rest_foreground()
-        } else if outline() {
-            t.color(TOGGLE_OUTLINE_HOVER_FOREGROUND)
         } else {
-            t.color(TOGGLE_HOVER_FOREGROUND)
+            under_pointer_foreground()
         }
     };
     let border = move || {
@@ -405,27 +453,41 @@ pub(crate) fn draw(
                 .into_element()
         }};
     }
-    if radio {
-        // One of a set for screen readers: `nsh/base`'s radio, which asks
-        // to be checked (a press, an arrow reaching it) and never to be
-        // unchecked.
-        look!(
+    match root {
+        // Asks to be checked (a press, an arrow reaching it) and never to
+        // be unchecked.
+        Root::Radio => look!(
             base_radio()
                 .checked(pressed)
                 .disabled(disabled)
                 .accessibility_label(props.accessibility_label)
                 .hit_slop(slop)
                 .on_change(move |_: &bool| on_change(true))
-        )
-    } else {
-        look!(
+        ),
+        Root::Trigger(_) => look!(
+            base_button()
+                .accessibility_state(move || AccessibilityState {
+                    pressed: Some(if pressed.get() {
+                        Checked::True
+                    } else {
+                        Checked::False
+                    }),
+                    has_popup: true,
+                    expanded: Some(open.get()),
+                    ..AccessibilityState::default()
+                })
+                .disabled(disabled)
+                .accessibility_label(props.accessibility_label)
+                .hit_slop(slop)
+        ),
+        Root::Toggle => look!(
             base_toggle()
                 .pressed(pressed)
                 .disabled(disabled)
                 .accessibility_label(props.accessibility_label)
                 .hit_slop(slop)
                 .on_change(move |next: &bool| on_change(*next))
-        )
+        ),
     }
 }
 

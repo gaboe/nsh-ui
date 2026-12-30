@@ -44,8 +44,9 @@ Some libraries spell a popover as parts: `Popover > PopoverTrigger + PopoverCont
 `nsh/base`'s `Popover`:
 
 - **No `PopoverTrigger`: a `trigger` slot**. NSH has no `asChild`, and `nsh/base` needs the trigger's element to place
-  the popup against it and to give it the press and the accessibility state. A library `Button` there takes the press
-  itself and opens the popover through the library (NSH gaps 7).
+  the popup against it and to give it the press and the accessibility state. A library `Button`, `InputGroupButton`,
+  `FilterChip`, `Toggle` or `BreadcrumbLink` there takes the press itself and opens the popover through the library
+  (NSH gaps 7).
 - **No `PopoverContent`: `Popover`'s children are the content**, and `Popover`'s `class` / `style` style the popup
   (the panel), as `Tooltip`'s style its bubble. The side, the alignment and the offset are
   `Popover`'s `placement`, `align` and the `popover-offset` token.
@@ -371,12 +372,16 @@ popover()
    holder is a slot's, not an element (`nsh-core`, `Core::slot_target_of`). The same button as the trigger of
    `nsh/base`'s own `Popover` opens it. Workaround (`foundation::trigger`): the library keeps the open state
    (`nsh/base`'s popover is controlled) and gives the slot's content its toggle and open state through context; a
-   library `Button` there runs the toggle after its own press and is lit while open. So do `InputGroupButton` and
-   `FilterChip`. The content is drawn by a panel component of its own, which ends the context, so a button in the
-   popover is not its trigger. Once an alert dialog has closed, the slot's view and the `Button` in it can both hear
-   the next press; the library lets one through (presses closer than 50 ms are one). Shared with `Dialog`,
-   `AlertDialog` and `DropdownMenu`; TSX tests guard each. An app's own pressable as the trigger is not covered, nor
-   is a `Toggle` or a `BreadcrumbLink`. The NSH fix would be a slot's press listener hearing the presses of a
+   library `Button` there runs the toggle after its own press and is lit while open. So do `InputGroupButton`,
+   `FilterChip`, [`Toggle`](toggle.md) and [`BreadcrumbLink`](breadcrumb.md). The content is drawn by a panel
+   component of its own, which ends the context, so a button in the popover is not its trigger. Once an alert dialog
+   has closed, the slot's view and the `Button` in it can both hear the next press; the library lets one through
+   (presses closer than 50 ms are one). Shared with `Dialog`, `AlertDialog` and `DropdownMenu`; TSX tests guard each.
+   An app's own pressable as the trigger is not covered, nor are the library's controls whose press belongs to a set
+   or a form: a `ToggleGroupItem` ([ToggleGroup](toggle-group.md)'s Decisions), a `TabsTrigger`, a `PaginationItem`, a
+   `Checkbox`, a `Switch`, a radio. The slot's view, which has the press listener, stays a stop of Tab of its own
+   before the control in it, whichever of these it is (seen from TSX, headless and on the web): a key there opens the
+   overlay without the control's own press. The NSH fix would be a slot's press listener hearing the presses of a
    pressable inside it (as an `asChild` merges them), or a way to hand a slot's press to its content.
 8. **A popup outlives its trigger scrolling away** (found on the web gallery on NSH 0.7.0). An open popup whose
    trigger scrolls out of the window stays at the window's edge, clamped there, instead of closing or leaving with

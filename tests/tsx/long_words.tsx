@@ -3,7 +3,7 @@
 import { mount, View } from "nsh";
 import {
   Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator, Field, Input, Label,
-  Select, Switch,
+  Popover, Select, Switch,
 } from "nsh-ui";
 
 const Box = ({ children }: { children: any }) => <View style={{ width: 200 }}>{children}</View>;
@@ -75,6 +75,13 @@ function App() {
           </BreadcrumbList>
         </Breadcrumb>
       </Box>
+      <Popover
+        trigger={
+          <BreadcrumbLink testID="trigger" class="w-40">
+            Choose one of the quarterly reports
+          </BreadcrumbLink>
+        }
+      />
     </View>
   );
 }

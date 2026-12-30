@@ -261,4 +261,51 @@ export function BreadcrumbCollapsed() {
     </View>
   );
 }`,
+
+  menu: `import { signal } from "nsh";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+  DropdownMenu,
+  DropdownMenuItem,
+  Icon,
+} from "nsh-ui";
+
+export function BreadcrumbMenu() {
+  const section = signal("Components");
+  return (
+    <Breadcrumb accessibilityLabel="Docs, with a menu">
+      <BreadcrumbList>
+        <BreadcrumbItem>
+          <BreadcrumbLink href="/">Home</BreadcrumbLink>
+        </BreadcrumbItem>
+        <BreadcrumbSeparator />
+        <BreadcrumbItem>
+          <DropdownMenu
+            trigger={
+              <BreadcrumbLink>
+                {section()}
+                <Icon name="chevron-down" />
+              </BreadcrumbLink>
+            }
+          >
+            {["Components", "Themes", "Guides"].map((name) => (
+              <DropdownMenuItem onSelect={() => section.set(name)}>
+                {name}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenu>
+        </BreadcrumbItem>
+        <BreadcrumbSeparator />
+        <BreadcrumbItem>
+          <BreadcrumbPage>Overview</BreadcrumbPage>
+        </BreadcrumbItem>
+      </BreadcrumbList>
+    </Breadcrumb>
+  );
+}`,
 };

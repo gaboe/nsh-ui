@@ -84,6 +84,16 @@ library draws the press feedback).
 | `onPress(e)` | `ToggleEvent::Press(PressEvent)`; `.on_press(move \|e: &PressEvent\| ..)` | Pressed, after each `onChange`, with [Button](button.md)'s `PressEvent` (`clickCount`, `pointerType`: `null` from the keyboard, ...). For what a press does besides the value (a toolbar's toggle pressed again) |
 | `onFocus` / `onBlur` | `ToggleEvent::Focus` / `Blur`; `.on_focus(..)` / `.on_blur(..)` | It took the keyboard focus (Tab, or an arrow in its group or toolbar) / lost it |
 
+As the `trigger` of an overlay (`Popover`, `DropdownMenu`, `Dialog`, ...) a press does both: it asks for the next
+value (`onChange`, then `onPress`) and opens or closes the overlay, as a toggle composed with a popover's trigger does
+elsewhere. The value stays the app's: closing the overlay by Escape or a press outside does not change it. For a
+toggle that shows whether its overlay is open, pass the overlay's open state as `pressed`; `onChange` is not needed,
+as the press already asks the overlay to open:
+
+```tsx
+<Popover open={open()} onOpenChange={(e) => open.set(e.open)} trigger={<Toggle pressed={open()}>Details</Toggle>}>…</Popover>
+```
+
 `onPress`, `onFocus` and `onBlur` are heard on the root, as Button's (button.md, NSH gaps G4). A
 `ToggleGroupItem` reports none of them: its group reports the value. A toggle's state is `pressed`, so it has no
 `selected`, `expanded` or `role` prop (`nsh/base`'s `Toggle` is a toggle button for screen readers).
@@ -138,6 +148,7 @@ Dark has no values of its own: it takes the same roles in their dark values.
 | hover (pointer) | Variants; the arrow cursor | — |
 | active (pressed down) | The sink to `scale-active` (0.97; `foundation::press_by`; none with reduced motion); the colors of hover | — |
 | on (`pressed`) | Variants | Announced as pressed |
+| its overlay open (as a `trigger`) | Off: the variant's hover fill and text, held until it closes. On: the on look, as under the pointer, so the overlay never hides the value | Announced as opening a popup, expanded or not, beside its pressed state |
 | focus-visible | A `ring-width` (3) ring of `toggle-ring` (`ring` at 50%) outside, no layout; the outline variant's edge `toggle-border-focus` (`ring`). Touch: the edge only | Keyboard focus only |
 | disabled | `opacity-disabled` (0.5), no hover, no sink; the on look kept if pressed. The same when a disabled `ToggleGroup` or `Toolbar` disables it: NSH matches no `hover:` or `active:` style on a disabled view, whoever disabled it | No presses, no focus |
 | invalid | Not offered on a lone toggle, which holds no form value. In an invalid [ToggleGroup](toggle-group.md): the outline variant's edge `toggle-border-invalid` (`destructive`), the ring `toggle-ring-invalid` | Announced on the group |
@@ -260,6 +271,11 @@ toggle()
    bindings on `pressed`.
 2. **Font weight and cursor are read once** (Button's G2).
 3. **String children** (Button's G0).
+4. **`nsh/base`'s `Toggle` takes no `hasPopup` or `expanded`**, and an overlay's own state does not reach a toggle in
+   its `trigger` slot ([Popover](popover.md)'s NSH gaps 7). As a trigger the root is therefore `nsh/base`'s `Button`,
+   whose `accessibilityState` carries the three states (`pressed`, `hasPopup`, `expanded`): the same `button` role,
+   presses, keys and disabled state. One thing differs: in a `Toolbar` or a `ToggleGroup`, a pressed toggle that is a
+   trigger is not the item Tab enters the bar at. The two props on `nsh/base`'s `Toggle` would keep it the root.
 
 ## Decisions
 
@@ -270,3 +286,7 @@ Settled in the P3 review:
 2. **Controlled only**, as `nsh/base`'s `Toggle` and the library's `Checkbox` and `Switch`.
 3. **No `icon` prop** (Button and `TabsTrigger` have one): the library's `IconName` has only its own components'
    icons, and a toggle's icon is the app's. If `IconName` grows into a general icon set, an `icon` prop follows.
+4. **As a trigger, a press both toggles and opens.** The two states are independent: a filter that is on while its
+   options are shown, a panel opened from a view option. Taking the press for the overlay alone would leave `onChange`
+   silent in one place only, and an app that wants one state passes the overlay's as `pressed`. A `ToggleGroupItem` is
+   no trigger ([ToggleGroup](toggle-group.md), Decisions 7).

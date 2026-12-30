@@ -5,8 +5,8 @@
 //! trail muted, the page `foreground`, a link's hover, a scope's token, the
 //! app's class over the library's, a forced dark appearance), the gap with
 //! a pointer and on a touch screen, a link's hit slop on a touch screen,
-//! the ellipsis's square, the separator's children, and an ellipsis in a
-//! `Button` opening a `DropdownMenu`.
+//! the ellipsis's square, the separator's children, an ellipsis in a
+//! `Button` opening a `DropdownMenu`, and a link as an overlay's trigger.
 
 mod common;
 
@@ -20,13 +20,13 @@ use common::{bounds, css, light, size, start};
 use nsh_core::{AccessibilityCurrent, NodeId, platform::ColorScheme, prelude::*};
 use nsh_testing::Headless;
 use nsh_ui::{
-    ButtonVariant, PressEvent, ScopeTokens, Size, ThemeAppearance, breadcrumb, breadcrumb_ellipsis,
-    breadcrumb_item, breadcrumb_link, breadcrumb_list, breadcrumb_page, breadcrumb_separator,
-    button,
+    ButtonVariant, PopoverEvent, PressEvent, ScopeTokens, Size, ThemeAppearance, breadcrumb,
+    breadcrumb_ellipsis, breadcrumb_item, breadcrumb_link, breadcrumb_list, breadcrumb_page,
+    breadcrumb_separator, button,
     components::breadcrumb::{
         BREADCRUMB_FOREGROUND, BREADCRUMB_LINK_HOVER_FOREGROUND, BREADCRUMB_PAGE_FOREGROUND,
     },
-    dropdown_menu, dropdown_menu_item, theme_scope,
+    dropdown_menu, dropdown_menu_item, popover, theme_scope,
 };
 
 /// Home › … › Components › Settings, the app logging what its links
@@ -549,6 +549,124 @@ fn from_tsx_string_children_are_the_trails_words() {
         rest.extend(node.children.iter().rev());
     }
     assert_eq!(names, ["Home", "Docs", "Files", "New page"], "{trail:#?}");
+}
+
+/// From TSX, a `BreadcrumbLink` as an overlay's `trigger`: without `href` it
+/// goes nowhere, so it is a button that opens a popup, and a press or a key
+/// opens it once; with `href` it is still the link it is, and a press both
+/// goes there and opens the overlay.
+#[test]
+fn from_tsx_a_link_opens_the_overlay_it_is_the_trigger_of() {
+    let mut app = common::start_tsx("tests/tsx/breadcrumb_trigger.tsx", true);
+    let settle = |app: &mut Headless| app.run_for(Duration::from_millis(400)).unwrap();
+    let state = |app: &Headless, id: &str| {
+        let state = app.screen().accessibility_state(id).unwrap();
+        (state.has_popup, state.expanded)
+    };
+    assert!(app.screen().matches("role:button[Components]").unwrap());
+    assert_eq!(state(&app, "id:menu"), (true, Some(false)));
+    assert_eq!(color(&app, "text:Components"), light(BREADCRUMB_FOREGROUND));
+
+    app.press("id:menu").unwrap();
+    app.hover("id:focus").unwrap();
+    settle(&mut app);
+    assert!(app.shows("Themes"));
+    assert!(app.shows("log press true:triggerPress"), "once");
+    assert_eq!(state(&app, "id:menu"), (true, Some(true)));
+    assert_eq!(
+        color(&app, "text:Components"),
+        light(BREADCRUMB_LINK_HOVER_FOREGROUND),
+        "lit while it is open"
+    );
+    app.press_key("Escape").unwrap();
+    settle(&mut app);
+    assert!(!app.shows("Themes"));
+    assert_eq!(state(&app, "id:menu"), (true, Some(false)));
+
+    // From the keyboard, through its ref: the focus comes back to it.
+    app.press("id:focus").unwrap();
+    for key in ["Enter", "Space"] {
+        app.press_key(key).unwrap();
+        settle(&mut app);
+        assert!(app.shows("Themes"), "{key}");
+        app.press_key("Escape").unwrap();
+        settle(&mut app);
+        assert!(!app.shows("Themes"), "{key}");
+    }
+}
+
+#[test]
+fn from_tsx_a_link_with_a_place_goes_there_and_opens_its_overlay() {
+    let mut app = common::start_tsx("tests/tsx/breadcrumb_trigger.tsx", true);
+    let settle = |app: &mut Headless| app.run_for(Duration::from_millis(400)).unwrap();
+    assert!(app.screen().matches("role:link[Docs]").unwrap());
+    app.press("id:goes").unwrap();
+    settle(&mut app);
+    assert!(app.shows("About the docs"));
+    assert!(app.shows("log open:/docs press true:triggerPress"));
+    app.press("id:inside").unwrap();
+    settle(&mut app);
+    assert!(app.shows("About the docs"), "one in it is not its trigger");
+    assert!(app.screen().matches("role:link[Inside]").unwrap());
+    app.press("id:goes").unwrap();
+    settle(&mut app);
+    assert!(!app.shows("About the docs"));
+}
+
+/// A link that is itself a popover's trigger, and one in a view that is.
+#[component]
+fn Triggers() -> impl IntoElement {
+    let log = signal(String::from("log"));
+    let opens = move |e: &PopoverEvent| {
+        if let PopoverEvent::OpenChange(open, _) = e {
+            log.update(|l| *l = format!("{l} {open}"));
+        }
+    };
+    view()
+        .p(px(40.0))
+        .gap(px(80.0))
+        .items_start()
+        .child(text(move || log.get()))
+        .child(
+            popover()
+                .trigger(breadcrumb_link().test_id("own").child("Own"))
+                .on_open_change(opens)
+                .child(text("From itself")),
+        )
+        .child(
+            popover()
+                .trigger(view().child(breadcrumb_link().test_id("wrapped").child("Wrapped")))
+                .on_open_change(opens)
+                .child(text("From a view")),
+        )
+}
+
+/// From Rust, it opens the overlay once, also when the app wraps it.
+#[test]
+fn a_link_opens_the_overlay_it_is_the_trigger_of() {
+    for (link, content) in [("id:own", "From itself"), ("id:wrapped", "From a view")] {
+        let mut app = start::<Triggers>(true);
+        app.press(link).unwrap();
+        app.run_for(Duration::from_millis(400)).unwrap();
+        assert!(app.shows(content), "{link}");
+        let state = app.screen().accessibility_state(link).unwrap();
+        assert!(state.has_popup);
+        assert_eq!(state.expanded, Some(true));
+        app.press(link).unwrap();
+        app.run_for(Duration::from_millis(400)).unwrap();
+        assert!(!app.shows(content), "{link}");
+        assert!(app.shows("log true false"), "{link}: once each");
+    }
+}
+
+/// The words of one that is a button wrap in it, as a link's do.
+#[test]
+fn from_tsx_a_long_trigger_wraps_its_words() {
+    let app = common::start_tsx("tests/tsx/long_words.tsx", true);
+    assert!(app.screen().matches("role:button").unwrap());
+    let words = "text:Choose one of the quarterly reports";
+    common::assert_within(&app, words, "id:trigger");
+    assert!(size(&app, words).1 > size(&app, "text:Home").1);
 }
 
 /// The trail wraps between its items; an item longer than the trail wraps

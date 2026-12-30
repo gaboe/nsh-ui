@@ -10,7 +10,10 @@
 //! is lit while the overlay is open. The `Button` also announces the
 //! trigger's state (has a popup, expanded while open), as the slot's view
 //! does on its element: the same node when the `Button` is that element,
-//! and still the `Button` when the app wraps it in a view.
+//! and still the `Button` when the app wraps it in a view. The library's
+//! other pressables made to be a trigger do the same (`InputGroupButton`,
+//! `FilterChip`, `Toggle`, `BreadcrumbLink`); an item of a set (a
+//! `ToggleGroupItem`, a `TabsTrigger`), whose press is the set's, does not.
 //!
 //! The slot's view can hear the same press as the `Button` in it (seen
 //! once an alert dialog has closed), so the overlay lets one of them

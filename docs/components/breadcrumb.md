@@ -86,6 +86,8 @@ app's (a narrow layout shows fewer items), not the component's.
   on the root (`foundation::press::Reports`), and `nsh/base`'s `Press`, after its `onOpen`. Whichever comes second
   reports `onPress` with that press's data, so the order the two are heard in does not matter, and nothing of one
   press is left for the next.
+- As an overlay's `trigger` (`foundation::trigger`) a link runs the overlay's toggle after its own press. Without
+  `href` its root is then `nsh_base::button()`, in the same look but for the cursor.
 - `BreadcrumbPage` is `nsh_base::link()` with `current` and `disabled`, its text `breadcrumb-page-foreground`.
 - `BreadcrumbSeparator` is a view hidden from accessibility, holding its children or a `chevron-right` icon
   (`chevron-left` in a right-to-left layout). The chevron is always made and hidden while there are children, so
@@ -134,6 +136,17 @@ Every part takes `class` and `style` (its root, merged last). No variants, no si
 | `children` | `.child(..)` | string, elements | — | Its words, an icon (a home icon with `accessibilityLabel="Home"`) |
 
 `accessibilityLabel`, `accessibilityHint`, `testID` and the other host props reach the link (R1).
+
+As the `trigger` of an overlay (`DropdownMenu`, `Popover`, `Dialog`, ...) a press or a key opens or closes it, beside
+`onPress`, and the link keeps its hover color while it is open. What it is depends on `href`, read when it is made:
+
+| `href` | It is | A press |
+|---|---|---|
+| Left out: a level that opens a menu of the pages beside it | A `button` for screen readers, announced as opening a popup, expanded or not; the arrow cursor | Opens the overlay |
+| Given | The `link` it is elsewhere, with its hint and its hand | Goes there (`onOpen`) and opens the overlay |
+
+So leave out `href` where the press is the menu's. On desktops a `HoverCard`, which the pointer opens, takes no press:
+a link with `href` there only goes to its place.
 
 ### `BreadcrumbLink` events
 
@@ -193,6 +206,7 @@ No variants and no `size`: a trail is secondary text above a page. A larger trai
 | Link at rest | The trail's muted color | Pressable, a focus stop; the pointing hand (the arrow while `link-cursor` is 0: a `cursor-default` class over `nsh/base`'s hand) |
 | hover (pointer) | `breadcrumb-link-hover-foreground` | `nsh/base`'s hint with `href` after a rest |
 | active (pressed) | As hover; no sink (a link, not a button) | — |
+| its overlay open (as a `trigger`) | The hover color, held until it closes | Announced as expanded (without `href`; NSH gaps 3) |
 | focus-visible | A `ring-width` ring of `breadcrumb-link-ring` outside the link, corners `radius-sm` | Keyboard focus only; on touch screens an edge of `border-width` in `breadcrumb-link-border-focus` inside it, taking no room |
 | Page | `breadcrumb-page-foreground` | No press, no focus; announced as the current page |
 
@@ -213,6 +227,8 @@ Colors transition over `duration`, none with reduced motion.
   list among the page's landmarks. Name it otherwise with `accessibilityLabel`.
 - Links have the `link` role and their words as their names; a link that is an icon takes `accessibilityLabel`
   (`Home`).
+- A link without `href` that is an overlay's `trigger` goes nowhere: it is a `button` that opens a popup, expanded
+  while it is open (Decisions 12).
 - `BreadcrumbPage` has the `link` role, is announced as the current page (`current="page"`) and as dimmed, and is
   not a focus stop (as `aria-disabled`).
 - Separators and the ellipsis are hidden; the chevron would be read as an image between every two links. A `Button`
@@ -247,7 +263,7 @@ TSX:
 import { Text } from "nsh";
 import {
   Breadcrumb, BreadcrumbEllipsis, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage,
-  BreadcrumbSeparator, Button, DropdownMenu, DropdownMenuItem,
+  BreadcrumbSeparator, Button, DropdownMenu, DropdownMenuItem, Icon,
 } from "nsh-ui";
 
 <Breadcrumb>
@@ -278,6 +294,21 @@ import {
     </BreadcrumbItem>
   </BreadcrumbList>
 </Breadcrumb>
+
+// A level that opens a menu of the pages beside it: no `href`.
+<BreadcrumbItem>
+  <DropdownMenu
+    trigger={
+      <BreadcrumbLink>
+        Components
+        <Icon name="chevron-down" />
+      </BreadcrumbLink>
+    }
+  >
+    <DropdownMenuItem onSelect={() => router.go("/docs/themes")}>Themes</DropdownMenuItem>
+    <DropdownMenuItem onSelect={() => router.go("/docs/guides")}>Guides</DropdownMenuItem>
+  </DropdownMenu>
+</BreadcrumbItem>
 
 // Another separator.
 <BreadcrumbSeparator><Text>/</Text></BreadcrumbSeparator>
@@ -315,6 +346,10 @@ breadcrumb().child(
    `expanded` / `hasPopup` to whatever the app puts there. A bare `BreadcrumbEllipsis` there would be pressable but
    nameless and roleless, and drawn without focus or hover, so the ellipsis goes inside a library `Button` there,
    which has all of them (as an avatar that opens a menu does).
+3. **`nsh/base`'s `Link` takes no `hasPopup` or `expanded`**, and an overlay's own state does not reach a link in its
+   `trigger` slot ([Popover](popover.md)'s NSH gaps 7), so a link with `href` that is a trigger is not announced as
+   opening a popup. The two props on `nsh/base`'s `Link` would close it. Without `href` the root is `nsh/base`'s
+   `Button`, which has them.
 
 ## Decisions
 
@@ -350,3 +385,7 @@ breadcrumb().child(
    `<BreadcrumbLink class="max-w-40"><Text class="shrink truncate">…</Text></BreadcrumbLink>`. A `Text` child, and any
    text from Rust, is the app's own element: it wraps with `class="shrink"` (`.flex_shrink(1.0)`). A separator is a
    mark, not words, and keeps its size.
+12. **A trigger without `href` is a button, one with `href` still a link.** A level that opens a menu goes nowhere, and
+   the menu button pattern of WAI-ARIA is a button; a `link` that opens a popup would promise a page. With `href` the
+   press does both, as the trigger adds to what a control does and takes nothing away ([Toggle](toggle.md), Decisions
+   4): dropping the navigation would make a link that worked stop going to its place because of where it was put.

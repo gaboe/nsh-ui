@@ -291,3 +291,7 @@ Settled in the P3 review:
    the item last among its siblings, for screen readers and for Tab ([ButtonGroup](button-group.md)'s NSH gaps 4).
    A ring outside an item that is not raised loses its end side under the next item. So it is inside, as in a
    `ButtonGroup`.
+7. **An item is no overlay's trigger.** Its press sets the group's value, and it has no event of its own; a radio
+   (`role="radiogroup"`) cannot open a popup for screen readers, and an item inside an overlay's own view loses its
+   place in a joined row (NSH gaps 1). An option that needs a popup is a lone [Toggle](toggle.md) or a `Button`
+   beside the group.

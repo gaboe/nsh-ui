@@ -2,8 +2,8 @@
 //! toggle shows the one passed back, disabled, what screen readers get,
 //! pointer and touch sizes, the pressed and hover fills from the tokens,
 //! the outline edge and shadow, an icon alone in a square in both variants,
-//! a scoped token reaching the look, and how a press was made and the
-//! focus reported.
+//! a scoped token reaching the look, how a press was made and the focus
+//! reported, and a toggle as an overlay's trigger.
 
 mod common;
 
@@ -17,9 +17,9 @@ use common::{fill, light, size, start};
 use nsh_core::{Checked, MountItem, NodeId, ViewStyle, prelude::*};
 use nsh_testing::Headless;
 use nsh_ui::{
-    IconName, PressEvent, ScopeTokens, Size, ToggleVariant,
+    IconName, PopoverEvent, PressEvent, ScopeTokens, Size, ToggleVariant,
     components::toggle::{TOGGLE_HOVER, TOGGLE_OUTLINE_HOVER, TOGGLE_PRESSED},
-    icon, theme_scope, toggle,
+    icon, popover, theme_scope, toggle,
 };
 
 /// A controlled toggle, an outline one, a disabled pressed one and one
@@ -455,4 +455,127 @@ fn the_focus_keeps_the_order_of_toggles_side_by_side() {
         }
     }
     assert_eq!(order, ["A", "B", "C", "D", "A", "B", "C", "D"]);
+}
+
+/// From TSX, a `Toggle` as an overlay's `trigger`: a press or a key changes
+/// its value and opens the overlay, once each; it says it opens a popup and
+/// whether it is open, beside its value; it keeps the look of its value and
+/// is lit as under the pointer while off, and gets the focus back; disabled,
+/// it opens nothing.
+#[test]
+fn from_tsx_a_toggle_opens_the_overlay_it_is_the_trigger_of() {
+    let mut app = common::start_tsx("tests/tsx/toggle_trigger.tsx", true);
+    let settle = |app: &mut Headless| app.run_for(Duration::from_millis(400)).unwrap();
+    let state = |app: &Headless, id: &str| {
+        let state = app.screen().accessibility_state(id).unwrap();
+        (state.pressed, state.has_popup, state.expanded)
+    };
+    let (on, off) = (Some(Checked::True), Some(Checked::False));
+    assert!(app.screen().matches("role:button[Filter]").unwrap());
+    assert_eq!(state(&app, "id:filter"), (off, true, Some(false)));
+
+    app.press("id:filter").unwrap();
+    settle(&mut app);
+    assert!(app.shows("Filter options"));
+    assert!(app.shows("log change:true press true:triggerPress"));
+    assert_eq!(state(&app, "id:filter"), (on, true, Some(true)));
+    assert_eq!(fill(&app, "id:filter"), light(TOGGLE_PRESSED));
+    app.press("id:inside").unwrap();
+    settle(&mut app);
+    assert!(app.shows("Filter options"), "one in it is not its trigger");
+    app.press("id:filter").unwrap();
+    settle(&mut app);
+    assert!(!app.shows("Filter options"));
+    assert_eq!(state(&app, "id:filter"), (off, true, Some(false)));
+
+    // From the keyboard, through its ref: the focus comes back to it.
+    app.press("id:focus").unwrap();
+    for (key, value) in [("Enter", on), ("Space", off)] {
+        app.press_key(key).unwrap();
+        settle(&mut app);
+        assert!(app.shows("Filter options"), "{key}");
+        assert_eq!(state(&app, "id:filter"), (value, true, Some(true)), "{key}");
+        app.press_key("Escape").unwrap();
+        settle(&mut app);
+        assert!(!app.shows("Filter options"), "{key}");
+        assert_eq!(state(&app, "id:filter").0, value, "closing keeps its value");
+    }
+
+    // One whose value is that the popover is open.
+    app.press("id:shows").unwrap();
+    settle(&mut app);
+    assert!(app.shows("The details"));
+    assert_eq!(state(&app, "id:shows"), (on, true, Some(true)));
+    app.press_key("Escape").unwrap();
+    settle(&mut app);
+    assert_eq!(state(&app, "id:shows"), (off, true, Some(false)));
+
+    // Off while its menu is open: lit as under the pointer.
+    app.press("id:menu").unwrap();
+    settle(&mut app);
+    assert!(app.shows("Compact"));
+    app.hover("id:focus").unwrap();
+    settle(&mut app);
+    assert_eq!(state(&app, "id:menu"), (off, true, Some(true)));
+    assert_eq!(fill(&app, "id:menu"), light(TOGGLE_HOVER));
+    app.press_key("Escape").unwrap();
+    settle(&mut app);
+    // A disabled one takes no press; what is behind it may.
+    let _ = app.press("id:disabled");
+    settle(&mut app);
+    assert!(!app.shows("Never shown"));
+}
+
+/// A toggle that is itself a popover's trigger, and one in a view that is.
+#[component]
+fn Triggers() -> impl IntoElement {
+    let log = signal(String::from("log"));
+    let changed = signal(String::from("changed"));
+    let note = move |to: Signal<String>, on: bool| to.update(|l| *l = format!("{l} {on}"));
+    let opens = move |e: &PopoverEvent| {
+        if let PopoverEvent::OpenChange(open, _) = e {
+            note(log, *open);
+        }
+    };
+    let changes = move |on: &bool| note(changed, *on);
+    let own = toggle().test_id("own").on_change(changes).child("Own");
+    let wrapped = toggle().test_id("wrapped").on_change(changes).child("In");
+    view()
+        .p(px(40.0))
+        .gap(px(80.0))
+        .items_start()
+        .child(text(move || log.get()))
+        .child(text(move || changed.get()))
+        .child(
+            popover()
+                .trigger(own)
+                .on_open_change(opens)
+                .child(text("From itself")),
+        )
+        .child(
+            popover()
+                .trigger(view().child(wrapped))
+                .on_open_change(opens)
+                .child(text("From a view")),
+        )
+}
+
+/// From Rust, it opens the overlay once, also when the app wraps it.
+#[test]
+fn a_toggle_opens_the_overlay_it_is_the_trigger_of() {
+    for (button, content) in [("id:own", "From itself"), ("id:wrapped", "From a view")] {
+        let mut app = start::<Triggers>(true);
+        app.press(button).unwrap();
+        app.run_for(Duration::from_millis(400)).unwrap();
+        assert!(app.shows(content), "{button}");
+        let state = app.screen().accessibility_state(button).unwrap();
+        assert!(state.has_popup);
+        assert_eq!(state.expanded, Some(true));
+        assert_eq!(state.pressed, Some(Checked::False), "the app's value");
+        app.press(button).unwrap();
+        app.run_for(Duration::from_millis(400)).unwrap();
+        assert!(!app.shows(content), "{button}");
+        assert!(app.shows("log true false"), "{button}: once each");
+        assert!(app.shows("changed true true"), "{button}: once each");
+    }
 }

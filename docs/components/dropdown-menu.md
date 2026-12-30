@@ -56,7 +56,8 @@ popup is placed against), and its children are the items; a component cannot rou
 slot. So:
 
 - No `DropdownMenuTrigger`: the trigger is the `trigger` prop, any element (`trigger={<Button>Open</Button>}`). A
-  library `Button` there takes the press itself and opens the menu through the library (NSH gaps 8).
+  library `Button`, `InputGroupButton`, `FilterChip`, `Toggle` or `BreadcrumbLink` there takes the press itself and
+  opens the menu through the library (NSH gaps 8).
 - No `DropdownMenuContent`: its props are `DropdownMenu`'s (`placement`, `align`, `contentClass`, `contentStyle`), and
   `DropdownMenu`'s children are the items.
 - No `DropdownMenuPortal`: NSH's overlays are above everything already.
@@ -715,8 +716,9 @@ dropdown_menu()
    `[&_svg]` rule would make it: it reads as part of the end (a badge's, a mark's) more often than as decoration.
 7. **String children** (Button's G0, fixed in NSH 0.7.2).
 8. **A pressable in the trigger slot takes the press** (Popover's NSH gap 7): the library keeps the open state
-   (`nsh/base`'s menu is controlled) and a library `Button` as the trigger opens it through `foundation::trigger`;
-   the items are drawn under a component of their own that ends the context. A TSX test guards it.
+   (`nsh/base`'s menu is controlled) and a library `Button` as the trigger (or another of the library's that gap
+   lists) opens it through `foundation::trigger`; the items are drawn under a component of their own that ends the
+   context. A TSX test guards it.
 9. **A submenu keeps no margin from the window's edges**: `nsh/base`'s `Submenu` takes no `margin` (its popup is placed
    beside its row with `offset` only), so a submenu flipped or shifted at an edge can touch it, where the menu keeps
    `popover-margin`. A `margin` on `Submenu` (or the menu's passed down) would close it.

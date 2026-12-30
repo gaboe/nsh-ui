@@ -2,12 +2,13 @@
 //! hierarchy, a navigation landmark around a wrapping row of links to its
 //! ancestors, separators, an ellipsis for levels left out, and the current
 //! page. The links and the page are `nsh/base`'s `Link` (presses, keys,
-//! focus, the link role, the current page for screen readers); the library
-//! adds the look. API: `docs/components/breadcrumb.md`.
+//! focus, the link role, the current page for screen readers), a link that
+//! only opens an overlay its `Button`; the library adds the look. API:
+//! `docs/components/breadcrumb.md`.
 
 use std::{cell::Cell, rc::Rc};
 
-use nsh_base::link as base_link;
+use nsh_base::{button as base_button, link as base_link};
 use nsh_core::{element::layout_rtl, prelude::*};
 
 use crate::{
@@ -18,6 +19,7 @@ use crate::{
         motion,
         press::{PressEvent, Reports},
         size::{Size, hit_slop, pointer},
+        trigger,
         typography::{line_height, string_in, string_in_text, wrapping_text},
     },
     theme::{
@@ -158,7 +160,9 @@ pub fn BreadcrumbItem(props: BreadcrumbItemProps, _cx: Scope<NoEvent>) -> impl I
 pub struct BreadcrumbLinkProps {
     /// Where it goes: a path of the app's (reported in `onOpen`, the app
     /// routing there) or a URL with a scheme (opened outside the app).
-    /// Shown in a hint while the pointer rests on the link.
+    /// Shown in a hint while the pointer rests on the link. Leave it out
+    /// where the link is an overlay's `trigger` (read when it is made): it
+    /// is then a button that opens the overlay, else a press does both.
     pub href: Prop<Option<SharedString>>,
     /// How far outside its bounds presses still count. Left out: on touch
     /// screens presses count up to 44 points around its line; nothing
@@ -184,36 +188,66 @@ pub enum BreadcrumbLinkEvent {
 
 /// A link to an ancestor level of a breadcrumb: in the trail's color,
 /// turning `foreground` under the pointer, with a focus ring. On touch
-/// screens presses count up to 44 points around it.
+/// screens presses count up to 44 points around it. As the `trigger` of an
+/// overlay (a `DropdownMenu`, a `Popover`) a press opens it, and it keeps
+/// its hover color while it is open.
 #[component]
 pub fn BreadcrumbLink(
     props: BreadcrumbLinkProps,
     cx: Scope<BreadcrumbLinkEvent>,
 ) -> impl IntoElement {
     let t = theme();
+    // An overlay's trigger: the press stops here, not at the slot's view,
+    // so it opens the overlay from here (`foundation::trigger`).
+    let trigger = trigger::current();
+    let popup = trigger.clone();
+    let open = computed(move || popup.as_ref().is_some_and(|t| t.open()));
+    // One that goes nowhere of its own is a button for screen readers.
+    let button = trigger.is_some() && props.href.with_untracked(Option::is_none);
+    let press = Rc::new(move |e| {
+        cx.emit(BreadcrumbLinkEvent::Press(e));
+        if let Some(trigger) = &trigger {
+            trigger.toggle();
+        }
+    });
+    let slop = move || props.hit_slop.get().unwrap_or_else(|| hit_slop(t, line(t)));
+    let class = move || Some(link_class(t, open.get(), button));
+    if button {
+        let root = base_button()
+            .has_popup(true)
+            .expanded(move || Some(open.get()))
+            .hit_slop(slop)
+            .app_class(class)
+            .children_each(props.children, |child, _| string_in(child, wrapping_text));
+        return Reports::press(move |e| press(e))
+            .listen(root, || false)
+            .into_element();
+    }
     // A press is heard twice: its data on the root (`Reports`), and
     // `nsh/base`'s `Press`, after its `Open`. Whichever comes second
     // reports it, so `onPress` follows `onOpen` with this press's data in
     // either order.
     let pair = Rc::new(PressPair::default());
     let heard = pair.clone();
+    let pressed = press.clone();
     let root = base_link()
         .href(props.href)
         .on_open(move |href: &SharedString| cx.emit(BreadcrumbLinkEvent::Open(href.clone())))
         .on_press(move || {
             if let Some(e) = pair.pressed() {
-                cx.emit(BreadcrumbLinkEvent::Press(e))
+                pressed(e)
             }
         })
-        .hit_slop(move || props.hit_slop.get().unwrap_or_else(|| hit_slop(t, line(t))))
-        .app_class(move || Some(link_class(t)))
+        .hit_slop(slop)
+        .app_class(class)
         .children_each(props.children, |child, _| string_in(child, wrapping_text));
     Reports::press(move |e| {
         if let Some(e) = heard.heard(e) {
-            cx.emit(BreadcrumbLinkEvent::Press(e))
+            press(e)
         }
     })
     .listen(root, || false)
+    .into_element()
 }
 
 /// One press as its two halves arrive: its data (`heard`) and `nsh/base`'s
@@ -253,8 +287,9 @@ impl PressPair {
 /// A link's look as classes, so the app's `class` goes over it: the hover
 /// color, the focus ring (an edge inside it on a touch screen), the color
 /// transition, and the arrow in place of `nsh/base`'s pointing hand while
-/// `link-cursor` is 0.
-fn link_class(t: Theme) -> SharedString {
+/// `link-cursor` is 0. `lit` (its overlay is open) keeps the hover color; a
+/// `button` has the arrow.
+fn link_class(t: Theme, lit: bool, button: bool) -> SharedString {
     let hover = t.color(BREADCRUMB_LINK_HOVER_FOREGROUND);
     let c = Classes::new()
         .push("flex-row items-center shrink min-w-0")
@@ -273,7 +308,8 @@ fn link_class(t: Theme) -> SharedString {
                 t.color(BREADCRUMB_LINK_BORDER_FOCUS),
             )
     };
-    let c = if t.number(LINK_CURSOR) == 0.0 {
+    let c = if lit { c.color("", "text", hover) } else { c };
+    let c = if button || t.number(LINK_CURSOR) == 0.0 {
         c.push("cursor-default")
     } else {
         c

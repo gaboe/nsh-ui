@@ -74,10 +74,10 @@ without the overlay: a preview of the look (the gallery's scenes), its buttons c
 
 - **No `DialogTrigger`: a `trigger` slot on `Dialog`**, as `nsh/base`'s `Popover` and `Sheet` take theirs and this
   library's `Popover` does. NSH has no `asChild`: a `DialogTrigger` wrapping the app's `Button` would be a second
-  pressable around the first, which takes the press. The slot's element gets the press listener and the
-  accessibility state (`hasPopup`, `expanded`) as `nsh/base`'s `Popover` gives its trigger. A library `Button`
-  there takes the press itself; the dialog gives it its toggle through `foundation::trigger` (NSH gaps 7). A dialog
-  opened by the app (`open`) needs no trigger.
+  pressable around the first, which takes the press. The slot's element gets the press listener and the accessibility
+  state (`hasPopup`, `expanded`) as `nsh/base`'s `Popover` gives its trigger. A library `Button`, `InputGroupButton`,
+  `FilterChip`, `Toggle` or `BreadcrumbLink` there takes the press itself; the dialog gives it its toggle through
+  `foundation::trigger` (NSH gaps 7). A dialog opened by the app (`open`) needs no trigger.
 - **No `DialogPortal`, no `DialogOverlay` component**: the modal is the portal, and the overlay is a part of
   `DialogContent` (`overlayClass` / `overlayStyle`): the overlay belongs to the panel it sits behind.
 - **`DialogClose` is a `Button`** that closes the dialog, rather than a wrapper around one: it takes `Button`'s props,

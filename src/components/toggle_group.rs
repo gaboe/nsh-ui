@@ -9,7 +9,7 @@ use nsh_base::{radio_group as base_radio_group, toggle_group as base_toggle_grou
 use nsh_core::{element::TextPartStyle, prelude::*};
 
 use super::toggle::{
-    ItemLook, TOGGLE_OUTLINE_SHADOW, TOGGLE_RADIUS, ToggleProps, ToggleVariant, draw,
+    ItemLook, Root, TOGGLE_OUTLINE_SHADOW, TOGGLE_RADIUS, ToggleProps, ToggleVariant, draw,
 };
 use crate::{
     foundation::{
@@ -261,11 +261,15 @@ pub fn ToggleGroupItem(props: ToggleGroupItemProps, _cx: Scope<NoEvent>) -> impl
         label_style: props.label_style,
         children: props.children,
     };
-    let radio = group.is_some_and(|g| g.radio);
+    let root = if group.is_some_and(|g| g.radio) {
+        Root::Radio
+    } else {
+        Root::Toggle
+    };
     draw(
         toggle,
         group.map(|g| g.look),
-        radio,
+        root,
         Reports::default(),
         move |on: bool| {
             let Some(g) = group else { return };

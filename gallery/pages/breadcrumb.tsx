@@ -1,6 +1,7 @@
 // The Breadcrumb page: a folder trail the links move up, levels left out
-// behind an ellipsis that opens a menu of them, another separator, an icon
-// for the first level, a long trail that wraps.
+// behind an ellipsis that opens a menu of them, a level whose menu holds the
+// pages beside it, another separator, an icon for the first level, a long
+// trail that wraps.
 
 import { signal, Text, View } from "nsh";
 import {
@@ -38,6 +39,13 @@ export function BreadcrumbGalleryPage() {
         description="An ellipsis stands for levels left out. Inside a ghost icon Button, in a DropdownMenu's trigger, it opens a menu of them; the button names it for screen readers."
       >
         <CollapsedDemo />
+      </Section>
+
+      <Section
+        title="A level's menu"
+        description="A BreadcrumbLink as a DropdownMenu's trigger opens a menu of the pages beside it. Leave out href there: with no place of its own it is a button for screen readers, announced as opening a menu."
+      >
+        <MenuDemo />
       </Section>
 
       <Section title="Separators and icons" description="A separator takes any child in place of the chevron. An icon in a link is 14, as the text; name an icon-only link with accessibilityLabel.">
@@ -219,6 +227,41 @@ function CollapsedDemo() {
         </Breadcrumb>
         <Text class="text-xs text-muted-foreground">{opened() ? `Opened ${opened()}` : "Press a link or a level in the menu."}</Text>
       </View>
+    </Demo>
+  );
+}
+
+/** Home › Components ⌄ › Overview, the middle level a menu of its siblings. */
+function MenuDemo() {
+  const section = signal("Components");
+  return (
+    <Demo code={samples.menu}>
+      <Breadcrumb accessibilityLabel="Docs, with a menu">
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbLink href="/">Home</BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <DropdownMenu
+              trigger={
+                <BreadcrumbLink>
+                  {section()}
+                  <Icon name="chevron-down" />
+                </BreadcrumbLink>
+              }
+            >
+              {["Components", "Themes", "Guides"].map((name) => (
+                <DropdownMenuItem onSelect={() => section.set(name)}>{name}</DropdownMenuItem>
+              ))}
+            </DropdownMenu>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbPage>Overview</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
     </Demo>
   );
 }

@@ -56,6 +56,17 @@ Every part takes `class` and `style` (its root, merged last). No variants, no si
 
 `accessibilityLabel`, `accessibilityHint`, `testID` and the other host props reach the link (R1).
 
+As the `trigger` of an overlay (`DropdownMenu`, `Popover`, `Dialog`, ...) a press or a key opens or closes it, beside
+`onPress`, and the link keeps its hover color while it is open. What it is depends on `href`, read when it is made:
+
+| `href` | It is | A press |
+|---|---|---|
+| Left out: a level that opens a menu of the pages beside it | A `button` for screen readers, announced as opening a popup, expanded or not; the arrow cursor | Opens the overlay |
+| Given | The `link` it is elsewhere, with its hint and its hand | Goes there (`onOpen`) and opens the overlay |
+
+So leave out `href` where the press is the menu's. On desktops a `HoverCard`, which the pointer opens, takes no press:
+a link with `href` there only goes to its place.
+
 ### `BreadcrumbLink` events
 
 | TSX | Rust (`BreadcrumbLinkEvent`) | Payload | When |
@@ -99,7 +110,7 @@ TSX:
 import { Text } from "nsh";
 import {
   Breadcrumb, BreadcrumbEllipsis, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage,
-  BreadcrumbSeparator, Button, DropdownMenu, DropdownMenuItem,
+  BreadcrumbSeparator, Button, DropdownMenu, DropdownMenuItem, Icon,
 } from "nsh-ui";
 
 <Breadcrumb>
@@ -130,6 +141,21 @@ import {
     </BreadcrumbItem>
   </BreadcrumbList>
 </Breadcrumb>
+
+// A level that opens a menu of the pages beside it: no `href`.
+<BreadcrumbItem>
+  <DropdownMenu
+    trigger={
+      <BreadcrumbLink>
+        Components
+        <Icon name="chevron-down" />
+      </BreadcrumbLink>
+    }
+  >
+    <DropdownMenuItem onSelect={() => router.go("/docs/themes")}>Themes</DropdownMenuItem>
+    <DropdownMenuItem onSelect={() => router.go("/docs/guides")}>Guides</DropdownMenuItem>
+  </DropdownMenu>
+</BreadcrumbItem>
 
 // Another separator.
 <BreadcrumbSeparator><Text>/</Text></BreadcrumbSeparator>
