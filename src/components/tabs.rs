@@ -944,7 +944,7 @@ fn baseline(t: crate::theme::Theme, horizontal: bool, color: Token<kind::Color>)
     } else {
         line.top(px(0.0))
             .bottom(px(0.0))
-            .right(px(0.0))
+            .end(px(0.0))
             .w(move || t.length(BORDER_WIDTH))
     }
 }
@@ -1003,8 +1003,8 @@ fn indicator(
     } else {
         // A `metric` column's bar stands at its start edge.
         indicator
-            .left(padding)
-            .right(move || {
+            .start(padding)
+            .end(move || {
                 if metric() {
                     Length::Auto
                 } else {
@@ -1038,7 +1038,7 @@ fn indicator(
             if horizontal {
                 s.rounded_b(px(0.0)).border_b(px(0.0))
             } else {
-                s.rounded_r(px(0.0)).border_r(px(0.0))
+                s.rounded_e(px(0.0)).border_e(px(0.0))
             }
         })
         .border_color(move || {
@@ -1498,7 +1498,7 @@ pub fn TabsTrigger(props: TabsTriggerProps, cx: Scope<TabsTriggerEvent>) -> impl
                     if horizontal {
                         s.rounded_b(px(0.0))
                     } else {
-                        s.rounded_r(px(0.0))
+                        s.rounded_e(px(0.0))
                     }
                 })
                 // Reserve the focus border on every tab. Its trailing

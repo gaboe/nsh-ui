@@ -16,7 +16,7 @@ mod common;
 
 use std::time::Duration;
 
-use common::{bounds, css, fill, length, light, radius, size, start, start_styled};
+use common::{bounds, css, fill, length, light, radius, size, start, start_rtl, start_styled};
 use nsh_core::{
     Checked, EventKind, EventPayload, MountItem, MouseButton, MouseEvent, NodeId,
     geometry::{Axis, Bounds, point},
@@ -843,6 +843,82 @@ fn an_enclosed_list_joins_the_selected_tab_to_its_panel() {
     assert_eq!(report.size.height, list.size.height);
     let panel = bounds(&app, "id:report-panel");
     assert_eq!(panel.origin.y, list.origin.y + list.size.height);
+}
+
+#[component]
+fn VerticalFolder() -> impl IntoElement {
+    tabs()
+        .orientation(Axis::Vertical)
+        .default_value("notes")
+        .child(
+            tabs_list()
+                .variant(TabsVariant::Enclosed)
+                .accessibility_label("Files")
+                .child(tabs_trigger().value("report").child("Report"))
+                .child(tabs_trigger().value("notes").child("Notes")),
+        )
+        .child(
+            tabs_content()
+                .value("notes")
+                .child(view().test_id("notes-panel").h(px(40.0))),
+        )
+}
+
+/// The panel is at the list's end: at its left in a right-to-left layout.
+#[test]
+fn a_vertical_enclosed_list_joins_the_selected_tab_to_its_panel() {
+    for rtl in [false, true] {
+        let mut config = nsh_engine::EngineConfig {
+            viewport: nsh_core::Size::new(px(800.0), px(600.0)),
+            ..nsh_engine::EngineConfig::new(nsh_testing::windowed_root::<VerticalFolder>())
+        };
+        config.environment.os = nsh_core::platform::Os::MacOs;
+        config.environment.rtl = rtl;
+        let mut app = Headless::start(config).unwrap();
+        let styles = common::watch_styles(&mut app);
+        app.first_render().unwrap();
+        let list = bounds(&app, "role:tablist[Files]");
+        let panel = bounds(&app, "id:notes-panel");
+        let end = |b: Bounds<Points>| {
+            if rtl {
+                b.origin.x
+            } else {
+                b.origin.x + b.size.width
+            }
+        };
+        assert_eq!(panel.origin.x < list.origin.x, rtl, "{panel:?} {list:?}");
+        let filled = filled_children(&app, "role:tablist[Files]");
+        assert_eq!(filled.len(), 2, "the line and the indicator: {filled:?}");
+        let (_, line) = filled[0];
+        assert_eq!(line.size.width, px(1.0));
+        assert_eq!(line.size.height, list.size.height);
+        assert_eq!(end(line), end(list), "rtl {rtl}: the line");
+        let (tab_id, folder) = filled[1];
+        assert_eq!(end(folder), end(list), "rtl {rtl}: the selected tab");
+        // An edge and corners but on the panel side.
+        let style = common::style(&app, &styles, &format!("view:{tab_id}"));
+        let widths = style.borders.widths;
+        let (start_edge, end_edge) = if rtl {
+            (widths.right, widths.left)
+        } else {
+            (widths.left, widths.right)
+        };
+        assert_eq!((start_edge.0, end_edge.0), (1.0, 0.0), "rtl {rtl}");
+        let tab = common::style(&app, &styles, "role:tab[Notes]");
+        for corners in [style.corner_radius, tab.corner_radius] {
+            let square = |c| c == Some(px(0.0));
+            assert_eq!(
+                [corners.top_left, corners.bottom_left].map(square),
+                [rtl; 2],
+                "rtl {rtl}: {corners:?}"
+            );
+            assert_eq!(
+                [corners.top_right, corners.bottom_right].map(square),
+                [!rtl; 2],
+                "rtl {rtl}: {corners:?}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -1913,6 +1989,15 @@ fn a_vertical_metric_divides_rows_and_marks_the_selected_rows_full_height() {
     assert_eq!(bar.size.height, row.size.height);
     assert_eq!(bar.size.width, px(2.0));
     assert_eq!(bounds(&app, "text:4").origin.x, row.origin.x + px(16.0));
+}
+
+#[test]
+fn a_vertical_metrics_bar_stands_at_the_start_in_rtl() {
+    let app = start_rtl::<VerticalMetrics>();
+    let row = bounds(&app, "id:done");
+    let (_, bar) = indicator(&app, "id:metrics").unwrap();
+    assert_eq!(bar.size.width, px(2.0));
+    assert_eq!(bar.origin.x + bar.size.width, row.origin.x + row.size.width);
 }
 
 const SECTIONS: [&str; 8] = [
