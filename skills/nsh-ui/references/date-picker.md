@@ -49,6 +49,7 @@
 | `hourCycle` | `hour_cycle` | `"h23"` \| `"h12"` / `Option<HourCycle>` | the user's | How the time field counts the hours; unset, `localeSettings()`'s (12-hour where the user's is) |
 | `defaultTime` | `default_time` | `string` / `Option<TimeOfDay>` | `"00:00"` | The time a date gets before the user sets one |
 | `presets` | `presets` | `DateRangePreset[]` / `Vec<DateRangePreset>` | `[]` | Buttons beside the calendar that set the value: `{ label, value }` ("Today", "Last 7 days"); with `confirm` they fill the calendar instead, and on desktops show the dates they stand for under the label |
+| `presetsPlacement` | `presets_placement` | `Placement` | `"left"` | Desktops: the side of the calendar the presets go on: a column (`"left"`, `"right"`), or a row that wraps (`"top"`, `"bottom"`, a lone "Today"). The sheet keeps them above |
 | `numberOfMonths` | `number_of_months` | `number` | `1` | As Calendar's (one below `md`) |
 | `firstDayOfWeek` | `first_day_of_week` | `number` / `Option<u32>` | the user's | As Calendar's |
 | `disabledMatcher` | `disabled_matcher` | `DateMatcher` / `Matcher` | — | As Calendar's |

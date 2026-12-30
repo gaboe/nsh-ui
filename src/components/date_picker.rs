@@ -226,6 +226,11 @@ pub struct DatePickerProps {
     /// desktops show the dates they stand for under the label.
     #[prop(default)]
     pub presets: Prop<Vec<DateRangePreset>>,
+    /// Desktops: the side of the calendar the presets go on: a column
+    /// (`"left"`, the default, or `"right"`), or a row that wraps
+    /// (`"top"` or `"bottom"`, a lone "Today"). The sheet keeps them above.
+    #[prop(default = Placement::Left)]
+    pub presets_placement: Prop<Placement>,
     /// How many months show side by side (one in a window narrower than
     /// 768, and in the sheet).
     #[prop(default = 1)]
@@ -723,20 +728,24 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
     parts.item_style = look.item_style;
     parts.render_item = look.render_item;
     parts.content_style = bound(move || {
-        // Presets beside the calendar; above it in the sheet.
-        let look = if list_as_sheet() {
+        // The presets, then the calendar; the presets above in the sheet.
+        Style::from(if list_as_sheet() {
             StyleRefinement::default().flex_col()
         } else {
-            StyleRefinement::default().flex_row()
-        };
-        Style::from(look)
+            presets_side(props.presets_placement.get())
+        })
     });
     parts.calendar_style = bound(move || {
         let look = StyleRefinement::default().p(t.length(CALENDAR_PADDING));
         Style::from(look).then(&props.calendar_style.get())
     });
     parts.presets_style = bound(move || {
-        Style::from(presets_look(t, list_as_sheet())).then(&props.presets_style.get())
+        Style::from(presets_look(
+            t,
+            list_as_sheet(),
+            props.presets_placement.get(),
+        ))
+        .then(&props.presets_style.get())
     });
     parts.preset_style = Prop::from(IntoReactive::<TextPartStyle>::into_reactive(move || {
         let look = preset_look(t, list_as_sheet()).h(t.length(BUTTON_HEIGHT_SM));
@@ -767,9 +776,21 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
     root.into_element()
 }
 
-/// The presets' column beside the calendar, or (`sheet`) their wrapping
-/// row above it.
-fn presets_look(t: Theme, sheet: bool) -> StyleRefinement {
+/// How the presets and the calendar after them run, for the presets to be
+/// on `placement`'s side.
+fn presets_side(placement: Placement) -> StyleRefinement {
+    let content = StyleRefinement::default();
+    match placement {
+        Placement::Left => content.flex_row(),
+        Placement::Right => content.flex_row_reverse(),
+        Placement::Top => content.flex_col(),
+        Placement::Bottom => content.flex_col_reverse(),
+    }
+}
+
+/// The presets' column beside the calendar or their wrapping row over or
+/// under it (`placement`), or (`sheet`) the sheet's row above it.
+fn presets_look(t: Theme, sheet: bool, placement: Placement) -> StyleRefinement {
     let padding = t.length(CALENDAR_PADDING);
     if sheet {
         StyleRefinement::default()
@@ -781,12 +802,17 @@ fn presets_look(t: Theme, sheet: bool) -> StyleRefinement {
     } else {
         // A menu's list: its padding, its rows touching, so a row in the
         // popup's corner is concentric with it (`menu-item-radius`).
-        StyleRefinement::default()
-            .flex_col()
+        let look = StyleRefinement::default()
             .p(t.length(MENU_PADDING))
-            .min_w(t.length(MENU_MIN_WIDTH))
-            .border_r(t.length(BORDER_WIDTH))
-            .border_color(t.color(BORDER))
+            .border_color(t.color(BORDER));
+        let edge = t.length(BORDER_WIDTH);
+        let column = |look: StyleRefinement| look.flex_col().min_w(t.length(MENU_MIN_WIDTH));
+        match placement {
+            Placement::Left => column(look).border_r(edge),
+            Placement::Right => column(look).border_l(edge),
+            Placement::Top => look.flex_row().flex_wrap().border_b(edge),
+            Placement::Bottom => look.flex_row().flex_wrap().border_t(edge),
+        }
     }
 }
 
@@ -1542,7 +1568,8 @@ fn confirmed(
                 view()
                     .app_class(props.presets_class)
                     .inline_style(move || {
-                        Style::from(presets_look(t, sheet)).then(&props.presets_style.get())
+                        Style::from(presets_look(t, sheet, props.presets_placement.get()))
+                            .then(&props.presets_style.get())
                     })
                     .children(buttons)
                     .into_element(),
@@ -1813,13 +1840,18 @@ fn confirmed(
                 view()
                     .flex_col()
                     .child(
-                        view().flex_row().child(presets()).child(
-                            view()
-                                .flex_col()
-                                .child(fields())
-                                .child(calendar())
-                                .child(time_row()),
-                        ),
+                        view()
+                            .inline_style(move || {
+                                Style::from(presets_side(props.presets_placement.get()))
+                            })
+                            .child(presets())
+                            .child(
+                                view()
+                                    .flex_col()
+                                    .child(fields())
+                                    .child(calendar())
+                                    .child(time_row()),
+                            ),
                     )
                     .child(footer()),
             )

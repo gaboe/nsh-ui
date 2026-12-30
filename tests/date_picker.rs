@@ -18,7 +18,10 @@ use std::{
 use common::{
     bounds, css, dark, drawn_over, length, light, radius, size, start, start_dark, start_styled,
 };
-use nsh_core::{Command, MountItem, NodeId, platform::InputModality, prelude::*, tailwind::state};
+use nsh_core::{
+    Command, MountItem, NodeId, element::Placement, platform::InputModality, prelude::*,
+    tailwind::state,
+};
 use nsh_testing::Headless;
 use nsh_ui::{
     DatePicker, DatePickerEvent, DateRangePreset, DateTime, HourCycle, PickedDate, ScopeTokens,
@@ -215,6 +218,61 @@ fn a_preset_sets_the_value_and_closes_it() {
     app.run_for(Duration::from_millis(400)).unwrap();
     assert!(!app.screen().matches("role:button[Holidays]").unwrap());
     assert!(app.shows("Dec 24, 2026 – Dec 26, 2026"));
+}
+
+/// A picker with one preset on each side of the calendar, with and without
+/// `confirm`.
+#[component]
+fn PlacedPresets() -> impl IntoElement {
+    let sides = [
+        Placement::Left,
+        Placement::Right,
+        Placement::Top,
+        Placement::Bottom,
+    ];
+    view().items_start().children(
+        [false, true]
+            .into_iter()
+            .flat_map(|confirm| sides.map(|side| (confirm, side)))
+            .map(|(confirm, side)| {
+                date_picker()
+                    .confirm(confirm)
+                    .default_value(DateTime::from(d(2026, 10, 14)))
+                    .presets(vec![DateRangePreset::single("Launch", d(2026, 12, 1))])
+                    .presets_placement(side)
+                    .accessibility_label(format!("{side:?} {confirm}"))
+                    .into_element()
+            })
+            .collect::<Vec<_>>(),
+    )
+}
+
+#[test]
+fn the_presets_go_on_the_side_presets_placement_names() {
+    for confirm in [false, true] {
+        for side in ["Left", "Right", "Top", "Bottom"] {
+            let mut app = start::<PlacedPresets>(true);
+            open(&mut app, &format!("{side} {confirm}"));
+            let preset = bounds(&app, "text:Launch");
+            let first = bounds(&app, &day("2026-10-01"));
+            let last = bounds(&app, &day("2026-10-31"));
+            let there = match side {
+                "Left" => preset.right() < last.left().min(first.left()),
+                "Right" => preset.left() > last.right().max(first.right()),
+                "Top" => preset.bottom() < first.top(),
+                _ => preset.top() > last.bottom(),
+            };
+            assert!(there, "{side}, confirm {confirm}: {preset:?}, {first:?}");
+        }
+    }
+}
+
+#[test]
+fn the_sheet_keeps_the_presets_above_the_calendar() {
+    let mut app = start::<PlacedPresets>(false);
+    open(&mut app, "Bottom false");
+    let preset = bounds(&app, "text:Launch");
+    assert!(preset.bottom() < bounds(&app, &day("2026-10-01")).top());
 }
 
 #[test]
