@@ -1,7 +1,8 @@
-// Generated from `../pages/icons.tsx` by `website/scripts/samples.ts`.
+// Generated from `../pages/icons.tsx` and `tests/samples/icons.rs` by `website/scripts/samples.ts`.
 
 export default {
-  inButtons: `import { Text, View } from "nsh";
+  inButtons: {
+    tsx: `import { Text, View } from "nsh";
 import { Button, type Size } from "nsh-ui";
 
 const sizes: Size[] = ["xs", "sm", "md", "lg"];
@@ -17,8 +18,28 @@ export function IconsInButtons() {
     </View>
   );
 }`,
+    rust: `use nsh_core::prelude::*;
+use nsh_ui::{ButtonVariant, IconName, Size, button};
 
-  inBadges: `import { Text, View } from "nsh";
+#[component]
+pub fn IconsInButtons() -> impl IntoElement {
+    view()
+        .flex_row()
+        .flex_wrap()
+        .items_center()
+        .gap_3()
+        .children([Size::Xs, Size::Sm, Size::Md, Size::Lg].map(|size| {
+            button()
+                .size(size)
+                .variant(ButtonVariant::Outline)
+                .icon(IconName::Plus)
+                .child("Add")
+        }))
+}`,
+  },
+
+  inBadges: {
+    tsx: `import { Text, View } from "nsh";
 import { Badge, Icon } from "nsh-ui";
 
 export function IconsInBadges() {
@@ -39,4 +60,29 @@ export function IconsInBadges() {
     </View>
   );
 }`,
+    rust: `use nsh_core::prelude::*;
+use nsh_ui::{BadgeVariant, IconName, badge, icon};
+
+#[component]
+pub fn IconsInBadges() -> impl IntoElement {
+    view()
+        .flex_row()
+        .flex_wrap()
+        .items_center()
+        .gap_3()
+        .child(badge().child(icon().name(IconName::Check)).child("Done"))
+        .child(
+            badge()
+                .variant(BadgeVariant::Destructive)
+                .child(icon().name(IconName::Trash2))
+                .child("Removed"),
+        )
+        .child(
+            badge()
+                .variant(BadgeVariant::Outline)
+                .child("Next")
+                .child(icon().name(IconName::ArrowRight)),
+        )
+}`,
+  },
 };

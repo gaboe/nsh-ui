@@ -336,6 +336,10 @@ html.dark .tile__card i { background: var(--t-fill-dark); }
 .pane--running { flex: 1; }
 .pane__head { height: 44px; flex: none; display: flex; align-items: center; padding: 0 20px; box-sizing: border-box; border-bottom: 1px solid var(--s-line); background: var(--s-raised); font-size: 12.5px; color: var(--s-muted); }
 .pane__file { font: 12px var(--mono); color: var(--s-ink); }
+/* The source in the chosen language (`data-language` on <html>, set before the first paint). */
+[data-in="rust"], :root[data-language="rust"] [data-in="tsx"] { display: none; }
+:root[data-language="rust"] [data-in="rust"] { display: block; }
+.languages { margin-left: auto; margin-right: -10px; }
 .preview--grid { flex: 1; display: flex; align-items: center; }
 @media (max-width: 1011px) {
   .panel__split { flex-direction: column; }
