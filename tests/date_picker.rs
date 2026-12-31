@@ -16,7 +16,8 @@ use std::{
 };
 
 use common::{
-    bounds, css, dark, drawn_over, length, light, radius, size, start, start_dark, start_styled,
+    assert_within, bounds, css, dark, drawn_over, length, light, parent_of, radius, size, start,
+    start_dark, start_rtl, start_styled,
 };
 use nsh_core::{
     Command, MountItem, NodeId, element::Placement, platform::InputModality, prelude::*,
@@ -263,6 +264,171 @@ fn the_presets_go_on_the_side_presets_placement_names() {
                 _ => preset.top() > last.bottom(),
             };
             assert!(there, "{side}, confirm {confirm}: {preset:?}, {first:?}");
+        }
+    }
+}
+
+/// Rows of presets whose labels together are longer than the calendar is
+/// wide: a range picker's eight and a date and time picker's three.
+#[component]
+fn ManyPresets() -> impl IntoElement {
+    let range = [
+        "Today",
+        "Yesterday",
+        "Last 7 days",
+        "Last 30 days",
+        "This month",
+        "Last month",
+        "This quarter",
+        "This year",
+    ];
+    let time = ["Start of today", "Start of tomorrow", "Start of next week"];
+    let sides = [Placement::Left, Placement::Top, Placement::Bottom];
+    view().items_start().children(
+        [false, true]
+            .into_iter()
+            .flat_map(|confirm| sides.map(|side| (confirm, side)))
+            .flat_map(|(confirm, side)| {
+                [
+                    date_picker()
+                        .confirm(confirm)
+                        .range(true)
+                        .default_value(DateTime::from((d(2026, 10, 5), d(2026, 10, 9))))
+                        .presets(
+                            range
+                                .map(|name| DateRangePreset::single(name, d(2026, 10, 1)))
+                                .to_vec(),
+                        )
+                        .presets_placement(side)
+                        .accessibility_label(format!("Range {side:?} {confirm}"))
+                        .into_element(),
+                    date_picker()
+                        .confirm(confirm)
+                        .time_precision(Some(TimePrecision::Minute))
+                        .default_value(DateTime::from(
+                            d(2026, 10, 14).and_hms_opt(9, 30, 0).unwrap(),
+                        ))
+                        .presets(
+                            time.map(|name| DateRangePreset::single(name, d(2026, 10, 1)))
+                                .to_vec(),
+                        )
+                        .presets_placement(side)
+                        .accessibility_label(format!("Time {side:?} {confirm}"))
+                        .into_element(),
+                ]
+            })
+            .collect::<Vec<_>>(),
+    )
+}
+
+#[test]
+fn a_row_of_presets_wraps_and_does_not_widen_the_calendar() {
+    for confirm in [false, true] {
+        for (kind, first) in [("Range", "Today"), ("Time", "Start of today")] {
+            let measure = |side: &str| {
+                let mut app = start::<ManyPresets>(true);
+                open(&mut app, &format!("{kind} {side} {confirm}"));
+                let row = format!("view:{}", parent_of(&app, &format!("role:button[{first}]")));
+                let lines: std::collections::BTreeSet<i32> = app
+                    .screen()
+                    .layout_nodes()
+                    .iter()
+                    .filter(|n| format!("view:{}", n.parent) == row)
+                    .map(|n| n.bounds.top().0 as i32)
+                    .collect();
+                (size(&app, &day("2026-10-14")).0, lines.len())
+            };
+            let (width, _) = measure("Left");
+            for side in ["Top", "Bottom"] {
+                let (under, lines) = measure(side);
+                assert_eq!(under, width, "{kind} {side}, confirm {confirm}: a day");
+                assert!(lines > 1, "{kind} {side}, confirm {confirm}: {lines} line");
+            }
+        }
+    }
+}
+
+const LONG_PRESET: &str =
+    "Every day from the start of the previous financial year until the end of today";
+
+/// A preset whose label is longer than the calendar is wide, in a row.
+#[component]
+fn LongPreset() -> impl IntoElement {
+    let sides = [Placement::Left, Placement::Top, Placement::Bottom];
+    view().items_start().children(
+        [false, true]
+            .into_iter()
+            .flat_map(|confirm| sides.map(|side| (confirm, side)))
+            .map(|(confirm, side)| {
+                date_picker()
+                    .confirm(confirm)
+                    .default_value(DateTime::from(d(2026, 10, 14)))
+                    .presets(vec![DateRangePreset::single(LONG_PRESET, d(2026, 10, 1))])
+                    .presets_placement(side)
+                    .accessibility_label(format!("{side:?} {confirm}"))
+                    .into_element()
+            })
+            .collect::<Vec<_>>(),
+    )
+}
+
+#[test]
+fn a_long_preset_in_a_row_is_cut_at_the_calendars_width() {
+    let preset = format!("role:button[{LONG_PRESET}]");
+    for confirm in [false, true] {
+        let measure = |side: &str| {
+            let (mut app, styles) = start_styled::<LongPreset>(true);
+            open(&mut app, &format!("{side} {confirm}"));
+            let width = size(&app, &day("2026-10-14")).0;
+            (app, styles, width)
+        };
+        // Beside the calendar the column is as wide as the label, and a day
+        // keeps the calendar's own width.
+        let (.., width) = measure("Left");
+        for side in ["Top", "Bottom"] {
+            let (app, styles, under) = measure(side);
+            assert_eq!(under, width, "{side}, confirm {confirm}: a day");
+            let row = format!("view:{}", parent_of(&app, &preset));
+            assert_within(&app, &preset, &row);
+            let id = app.screen().id(&preset).unwrap();
+            assert!(
+                styles.lock().unwrap()[&id].overflow_hidden,
+                "{side}, confirm {confirm}: not cut"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_columns_edge_is_between_the_presets_and_the_calendar() {
+    for rtl in [false, true] {
+        for confirm in [false, true] {
+            for side in ["Left", "Right"] {
+                let mut app = if rtl {
+                    start_rtl::<PlacedPresets>()
+                } else {
+                    start::<PlacedPresets>(true)
+                };
+                let styles = watch_styles(&mut app);
+                open(&mut app, &format!("{side} {confirm}"));
+                let column = parent_of(&app, "role:button[Launch]");
+                // Unlike a `Sheet`'s sides, these two mirror.
+                let before = (side == "Left") != rtl;
+                let preset = bounds(&app, "text:Launch");
+                let first = bounds(&app, &day("2026-10-01"));
+                assert_eq!(
+                    preset.left() < first.left(),
+                    before,
+                    "rtl {rtl}, {side}, confirm {confirm}: the column"
+                );
+                let widths = styles.lock().unwrap()[&column].borders.widths;
+                let edges = if before { (0.0, 1.0) } else { (1.0, 0.0) };
+                assert_eq!(
+                    (widths.left.0, widths.right.0),
+                    edges,
+                    "rtl {rtl}, {side}, confirm {confirm}: the edge"
+                );
+            }
         }
     }
 }

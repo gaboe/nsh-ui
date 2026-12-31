@@ -810,11 +810,20 @@ fn presets_look(t: Theme, sheet: bool, placement: Placement) -> StyleRefinement 
             .border_color(t.color(BORDER));
         let edge = t.length(BORDER_WIDTH);
         let column = |look: StyleRefinement| look.flex_col().min_w(t.length(MENU_MIN_WIDTH));
+        // As the calendar's header: no width of its own, at least the
+        // calendar's, so the row wraps under it instead of widening it.
+        let row = |look: StyleRefinement| {
+            look.flex_row()
+                .flex_wrap()
+                .w(px(0.0))
+                .min_w(Length::Definite(relative(1.0)))
+        };
         match placement {
-            Placement::Left => column(look).border_r(edge),
-            Placement::Right => column(look).border_l(edge),
-            Placement::Top => look.flex_row().flex_wrap().border_b(edge),
-            Placement::Bottom => look.flex_row().flex_wrap().border_t(edge),
+            // The calendar's side, which mirrors with the row.
+            Placement::Left => column(look).border_e(edge),
+            Placement::Right => column(look).border_s(edge),
+            Placement::Top => row(look).border_b(edge),
+            Placement::Bottom => row(look).border_t(edge),
         }
     }
 }
@@ -845,7 +854,11 @@ fn preset_look(t: Theme, sheet: bool) -> StyleRefinement {
         look.px(t.length(BUTTON_PADDING_X_SM))
             .border(t.length(BORDER_WIDTH))
     } else {
+        // Never wider than the presets' box: in a row under or over the
+        // calendar a longer label is cut there.
         look.px(t.length(MENU_ITEM_PADDING_X))
+            .max_w_full()
+            .overflow_hidden()
     }
 }
 
