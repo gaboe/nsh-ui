@@ -42,7 +42,7 @@ screenshots, index row.
 1. **Spec first.** Change the component's spec (its API tables, and for a new component its comparison with
    `nsh/base`'s counterpart) before the code, in the same pull request or one before it.
 2. **Follow `docs/api-design.md`.** Take `nsh/base`'s name for the same thing; otherwise NSH's naming rules as that
-   document restates them. Within a release line (`0.2.x`) the API only grows: its "Versions" section lists what
+   document restates them. Within a release line (`0.3.x`) the API only grows: its "Versions" section lists what
    counts as breaking. Never rename or remove a released name to satisfy a rule; a breaking change is a maintainer's
    decision, recorded with its migration in that document's "Exceptions".
 3. **Run `cargo test --test api`.** It checks names, payloads, controlled pairs, parts, shared types, Rust exports,
@@ -60,9 +60,9 @@ screenshots, index row.
 - Run the gallery with the `nsh` CLI of that release, or while patched, built from the patch's commit, as
   `.github/workflows/website.yml` does: a release CLI builds the app with its own nsh crates, not the patched
   ones.
-- Each NSH release line has a minor line of the library's own (NSH 0.11: `0.2.x`); a pull request that moves to a new
-  NSH release line starts the next minor (`0.3.0`), adds a row for the previous line to the README's "NSH versions"
-  table, with its library line and the requirement that adds it (`nsh add nsh-ui@0.2`, so that `nsh update`
+- Each NSH release line has a minor line of the library's own (NSH 0.12: `0.3.x`); a pull request that moves to a new
+  NSH release line starts the next minor (`0.4.0`), adds a row for the previous line to the README's "NSH versions"
+  table, with its library line and the requirement that adds it (`nsh add nsh-ui@0.3`, so that `nsh update`
   still takes its patch releases; for a line without a release, the commit the pull request's merge has as its parent
   on `main`, checked just before merging, as `--rev` from GitHub), moves the newest row and the NSH badge to
   the new line, and updates the skill's Install rule to match.

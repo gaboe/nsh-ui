@@ -2168,3 +2168,30 @@ fn a_clear_button_keeps_the_popups_order() {
     let end = [Some("Cancel"), Some("Apply"), None, None];
     assert_clearable_stops::<ClearableConfirmed>(&[&calendar[..], &end].concat());
 }
+
+/// From TSX, a trigger of the app's own is in the picker's combobox, with
+/// its name, a library `Button` too, and a press on either opens and closes
+/// the calendar.
+#[test]
+fn from_tsx_the_apps_trigger_is_in_the_picker_and_opens_it() {
+    let mut app = common::start_tsx("tests/tsx/date_picker_trigger.tsx", true);
+    for (name, inner) in [
+        ("View", "id:view"),
+        ("Button", "role:button[From a button]"),
+        ("Wrapped", "role:button[In a view]"),
+    ] {
+        let expanded = |app: &Headless| {
+            let node = app.screen().accessibility(Some(&combobox(name))).unwrap();
+            node.unwrap_or_else(|| panic!("{name}: no combobox"))
+                .expanded
+        };
+        assert_eq!(expanded(&app), Some(false), "{name} closed");
+        for pressed in [combobox(name).as_str(), inner] {
+            for open in [true, false] {
+                app.press(pressed).unwrap();
+                app.run_for(Duration::from_millis(400)).unwrap();
+                assert_eq!(expanded(&app), Some(open), "{pressed} pressed");
+            }
+        }
+    }
+}

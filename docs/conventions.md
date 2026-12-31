@@ -48,7 +48,7 @@ short:
   buttons) does not. Each string is a text of its own: `{n} items` in TSX is two, one under the other in a column, so
   the app writes one string (`` {`${n} items`} ``) or a `Text`.
 - **Composition over switches**, content as slots and children; a state is a boolean, a mode a string union.
-- **Within a release line (`0.2.x`) the API only grows**; api-design.md "Versions" lists what is breaking.
+- **Within a release line (`0.3.x`) the API only grows**; api-design.md "Versions" lists what is breaking.
 - **A new component, or a new or changed public API, is reviewed**: its spec is written before its code, and the
   pull request lists the API changes against api-design.md.
 
@@ -106,7 +106,10 @@ Building them:
   `Pagination`) keeps the color of the library's part around it (`text_color_here()`), and elsewhere sets `foreground`
   on its root, so the words show in the dark; the app's color goes over it. `TabsContent` does the same but does not
   provide its color: it holds a page of the app's, and an icon or an `Item` in a `ThemeScope` there keeps the scope's
-  `foreground`.
+  `foreground`. So does `ResizablePanelGroup`, for its panels.
+- A `ScrollArea`, and a `ThemeScope` without `surface`, set no text color. NSH cannot tell a color the app set around
+  them from none, and they go inside blocks the app fills and colors itself, where `foreground` can be unreadable on
+  the fill: dark words on a dark block in the light appearance, a dark scope's light words on a light page.
 - "As wide as its content" is `w-fit` (an internal `app_class`), never `align-self`, which would override the row's
   alignment around it.
 - In a horizontal field a control reads `Joined::in_row()` from its `field::join`: one that fills its parent's width

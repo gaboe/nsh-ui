@@ -35,7 +35,7 @@ have no look; this library adds it. What `nsh/base` already does, not rewritten:
 | Drags | Followed in the core frame by frame, no round trip to JS: the panel before the handle takes its size at the press plus the drag's offset, growing from the panels after it (nearest first) as far as their `minSize` lets it, shrinking below its own minimum from the panels before it; reported once, when the drag ends |
 | Events | The group's `onResize({ sizes })` and each changed panel's `onResize({ size })`, when a drag (or a screen reader's step) ends |
 | Order | The panels as they are laid out (left to right, top to bottom; right to left in a right-to-left layout), whatever order the app made them in |
-| Accessibility | Each handle `adjustable`, its value the size of the panel before it in that panel's range, `increment` / `decrement` actions moving it 10 points; its label (`handleAccessibilityLabel`) |
+| Accessibility | Each handle a `splitter`, its value the size of the panel before it in that panel's range, `increment` / `decrement` actions moving it 10 points; its label (`handleAccessibilityLabel`) |
 | Terminal | Each handle is a `│` / `─` line a Cell wide, focusable, moved by the arrows; this library's look does not apply there |
 
 This library adds the look: the line on each boundary, the indicator that rides on it while the pointer engages the
@@ -71,6 +71,13 @@ carry a look, matched to a boundary by its place, and leaving it out would still
 - `#[component] fn ResizablePanel` whose root is `nsh_base::resizable_panel()`, so the group sees it as its direct
   child; `preferredSize` is passed as `nsh/base`'s `size`, `minSize`, `maxSize`, `fixed` and `children` as they are,
   `onResize` forwarded. No look: the panel and its content are the app's (`class`, `style`).
+- **The text color**: inside a library part that colors its text (a `Card`, a `Dialog`) the panels' words keep that
+  color; elsewhere the group sets `foreground` (NSH's own text color, where nothing sets one, is black in both
+  appearances), as a class before the app's, so a color in the `class` or `style` of the group or of a panel, or a
+  child's own, goes over it. A group nested in a panel sets none: its words keep the color of the panel around it,
+  the app's included. As in a [`TabsContent`](tabs.md#implementation), the color is not provided to the library's
+  parts in a panel (no `provide_text_color()`): icons, spinners and an `Item`'s words take `foreground` themselves,
+  the nearest `ThemeScope`'s.
 - **The line** is `nsh/base`'s handle indicator, given its look as classes generated from the resolved tokens before
   the app's `handleClass` (conventions, "Drawing": a part of an `nsh/base` component): `resizable-handle-thickness`
   across the boundary (`w-[1px]`, `h-[1px]` on a vertical group), the whole boundary along it, fill
@@ -120,7 +127,7 @@ carry a look, matched to a boundary by its place, and leaving it out would still
 | `handleAccessibilityLabel` | `handle_accessibility_label` | `string` | — | What screen readers say for each handle: what it resizes ("Sidebar width") |
 | `handleClass` / `handleStyle` | `handle_class` / `handle_style` | | — | Each handle's line: thickness (`w-[3px]`), color; after its look |
 | `handleThumbClass` / `handleThumbStyle` | `handle_thumb_class` / `handle_thumb_style` | | — | Each handle's thumb (`nsh/base`'s): given, a thumb shows even without `handleThumb` (the app's alone, in place of the indicator); with it, after the library's grip. Drawn upright and turned a quarter on a vertical group, so one class fits both; `group-hover:` / `group-active:` restyle and transition it |
-| `class` / `style` | `class` / `style` | | — | The group, which fills its parent (`size-full`) unless its class says otherwise |
+| `class` / `style` | `class` / `style` | | — | The group, which fills its parent (`size-full`) unless its class says otherwise; its text is `foreground`, or the color of the library part or the panel around it (`class="text-muted-foreground"` sets another) |
 | `children` | `.child(..)` | `ResizablePanel`s | — | The panels, its direct children |
 
 | Event | Rust | Payload | When |
@@ -136,7 +143,7 @@ carry a look, matched to a boundary by its place, and leaving it out would still
 | `maxSize` | `max_size` | `number \| null` | — (no limit) | The largest it gets |
 | `fixed` | `fixed` | `boolean` | `false` | It keeps its size when the group grows or shrinks (a sidebar, an inspector); its own handle still resizes it. It takes a `preferredSize`, and one panel of the group should not be fixed |
 | `class` / `style` | `class` / `style` | | — | The panel: its fill, padding (its size along the axis is the group's) |
-| `children` | `.child(..)` | string, elements | — | The content; a nested `ResizablePanelGroup` fills it. A string shows as the same words in a `Text` do, in the color and size around the group (conventions.md, "Strings in a container") |
+| `children` | `.child(..)` | string, elements | — | The content; a nested `ResizablePanelGroup` fills it. A string shows as the same words in a `Text` do, in the group's text color and the size around it (conventions.md, "Strings in a container") |
 
 | Event | Rust | Payload | When |
 |---|---|---|---|
@@ -194,7 +201,7 @@ No focus ring: `nsh/base`'s handles take no keyboard focus outside a terminal (N
 
 ## Accessibility
 
-`nsh/base`'s: each handle is `adjustable`, named by `handleAccessibilityLabel`, its value the size of the panel before
+`nsh/base`'s: each handle is a `splitter`, named by `handleAccessibilityLabel`, its value the size of the panel before
 it within that panel's range; VoiceOver's swipe up and down and TalkBack's volume keys move it 10 points as a drag
 would (reported with `onResize`; nothing while `disabled`). The line, the indicator and the grip are drawn only. Name the handles
 (`handleAccessibilityLabel="Sidebar width"`): `nsh/base` gives them no name of their own.
