@@ -321,12 +321,26 @@ fn ManyPresets() -> impl IntoElement {
     )
 }
 
+/// `C` on a Mac in a window tall enough for any popup to open whole: one
+/// that the window cuts ends above what it draws.
+fn start_tall<C: Component<Props = ()>>() -> Headless {
+    let mut config = nsh_engine::EngineConfig {
+        viewport: nsh_core::Size::new(px(800.0), px(1200.0)),
+        clock: nsh_engine::Clock::manual(std::time::SystemTime::now()),
+        ..nsh_engine::EngineConfig::new(nsh_testing::windowed_root::<C>())
+    };
+    config.environment.os = nsh_core::platform::Os::MacOs;
+    let mut app = Headless::start(config).unwrap();
+    app.first_render().unwrap();
+    app
+}
+
 #[test]
 fn a_row_of_presets_wraps_and_does_not_widen_the_calendar() {
     for confirm in [false, true] {
         for (kind, first) in [("Range", "Today"), ("Time", "Start of today")] {
             let measure = |side: &str| {
-                let mut app = start::<ManyPresets>(true);
+                let mut app = start_tall::<ManyPresets>();
                 open(&mut app, &format!("{kind} {side} {confirm}"));
                 let row = format!("view:{}", parent_of(&app, &format!("role:button[{first}]")));
                 let lines: std::collections::BTreeSet<i32> = app
@@ -336,16 +350,73 @@ fn a_row_of_presets_wraps_and_does_not_widen_the_calendar() {
                     .filter(|n| format!("view:{}", n.parent) == row)
                     .map(|n| n.bounds.top().0 as i32)
                     .collect();
-                (size(&app, &day("2026-10-14")).0, lines.len())
+                // The popup holds all it draws: every wrapped line, and what
+                // is under the row.
+                let nodes = app.screen().layout_nodes();
+                let node = |id| nodes.iter().find(|n| n.id == id);
+                let mut chain = vec![node(app.screen().id(&day("2026-10-14")).unwrap()).unwrap()];
+                while let Some(parent) = node(chain.last().unwrap().parent)
+                    && parent.id != chain.last().unwrap().id
+                {
+                    chain.push(parent);
+                }
+                // The last is the window, the one before it the popup.
+                let popup = chain[chain.len() - 2];
+                let in_popup = |mut id| loop {
+                    if id == popup.id {
+                        break true;
+                    }
+                    match node(id) {
+                        Some(n) if n.parent != n.id => id = n.parent,
+                        _ => break false,
+                    }
+                };
+                let lowest = nodes
+                    .iter()
+                    .filter(|n| in_popup(n.parent))
+                    .map(|n| n.bounds.bottom().0)
+                    .fold(0.0, f32::max);
+                (
+                    size(&app, &day("2026-10-14")).0,
+                    lines.len(),
+                    (lowest, popup.bounds.bottom().0),
+                )
             };
-            let (width, _) = measure("Left");
+            let (width, ..) = measure("Left");
             for side in ["Top", "Bottom"] {
-                let (under, lines) = measure(side);
+                let (under, lines, (lowest, popup)) = measure(side);
                 assert_eq!(under, width, "{kind} {side}, confirm {confirm}: a day");
                 assert!(lines > 1, "{kind} {side}, confirm {confirm}: {lines} line");
+                assert!(
+                    lowest <= popup,
+                    "{kind} {side}, confirm {confirm}: drawn to {lowest}, the popup ends at {popup}"
+                );
             }
         }
     }
+}
+
+/// A field wider than the calendar, its presets under it.
+#[component]
+fn WideField() -> impl IntoElement {
+    view().items_start().child(
+        date_picker()
+            .default_value(DateTime::from(d(2026, 10, 14)))
+            .presets(vec![DateRangePreset::single("Today", d(2026, 10, 14))])
+            .presets_placement(Placement::Bottom)
+            .accessibility_label("Wide")
+            .w(px(400.0)),
+    )
+}
+
+#[test]
+fn a_row_of_presets_is_as_wide_as_a_wider_popup() {
+    let mut app = start::<WideField>(true);
+    open(&mut app, "Wide");
+    let row = format!("view:{}", parent_of(&app, "role:button[Today]"));
+    let content = format!("view:{}", parent_of(&app, &row));
+    assert_eq!(size(&app, &row).0, size(&app, &content).0, "the row's edge");
+    assert!(size(&app, &content).0 > 300.0, "not the field's width");
 }
 
 const LONG_PRESET: &str =

@@ -735,7 +735,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
         Style::from(if list_as_sheet() {
             StyleRefinement::default().flex_col()
         } else {
-            presets_side(props.presets_placement.get())
+            presets_side(props.presets_placement.get(), false)
         })
     });
     parts.calendar_style = bound(move || {
@@ -781,13 +781,22 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
 
 /// How the presets and the calendar after them run, for the presets to be
 /// on `placement`'s side.
-fn presets_side(placement: Placement) -> StyleRefinement {
+///
+/// Over or under the calendar the box states its width: NSH 0.12.0
+/// otherwise takes the wrapping row's height as one line's, and the popup
+/// cuts the other lines. The popup's width does on the default path. The
+/// `confirm` path's box is two levels deeper, where only a column as
+/// narrow as the calendar gives the row its height.
+fn presets_side(placement: Placement, confirm: bool) -> StyleRefinement {
     let content = StyleRefinement::default();
     match placement {
         Placement::Left => content.flex_row(),
         Placement::Right => content.flex_row_reverse(),
-        Placement::Top => content.flex_col(),
-        Placement::Bottom => content.flex_col_reverse(),
+        Placement::Top | Placement::Bottom if confirm => {
+            content.grid().grid_template_columns("min-content")
+        }
+        Placement::Top => content.flex_col().w_full(),
+        Placement::Bottom => content.flex_col_reverse().w_full(),
     }
 }
 
@@ -823,7 +832,9 @@ fn presets_look(t: Theme, sheet: bool, placement: Placement) -> StyleRefinement 
             Placement::Left => column(look).border_e(edge),
             Placement::Right => column(look).border_s(edge),
             Placement::Top => row(look).border_b(edge),
-            Placement::Bottom => row(look).border_t(edge),
+            // Drawn after the calendar, though first in the box: the
+            // `confirm` path's grid places it by row.
+            Placement::Bottom => row(look).border_t(edge).row_start(2),
         }
     }
 }
@@ -1858,7 +1869,7 @@ fn confirmed(
                     .child(
                         view()
                             .inline_style(move || {
-                                Style::from(presets_side(props.presets_placement.get()))
+                                Style::from(presets_side(props.presets_placement.get(), true))
                             })
                             .child(presets())
                             .child(
